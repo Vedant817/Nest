@@ -4,6 +4,7 @@ import { FaBug, FaCheckCircle, FaClock } from 'react-icons/fa'
 import { IconWrapper } from 'wrappers/IconWrapper'
 import type { Issue } from 'types/issue'
 import { formatDate } from 'utils/dateFormatter'
+import { getSafeHref } from 'utils/utility'
 import { LabelList } from 'components/LabelList'
 import SecondaryCard from 'components/SecondaryCard'
 
@@ -90,7 +91,7 @@ const MenteeIssues: React.FC<MenteeIssuesProps> = ({ openIssues, closedIssues, m
 
               <div className="ml-4 flex-shrink-0">
                 <a
-                  href={issue.url}
+                  href={getSafeHref(issue.url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-sm font-medium text-blue-600 hover:text-blue-800"

@@ -1,4 +1,4 @@
-import { getCsrfToken, handleSocialUrls } from 'utils/utility'
+import { getCsrfToken, getSafeHref, handleSocialUrls, isSafeHttpUrl } from 'utils/utility'
 
 jest.mock('server/fetchCsrfToken', () => ({
   fetchCsrfToken: jest.fn(() => Promise.resolve('abc123')),
@@ -83,12 +83,42 @@ describe('handleSocialUrls', () => {
     expect(titleOf('https://www.youtube.com.br/watch?v=abc')).toBe('Social Links')
   })
 
-  test('falls back to Social Links for invalid URLs', () => {
-    expect(titleOf('not a url')).toBe('Social Links')
+  test('filters out invalid and non-http(s) URLs', () => {
+    expect(handleSocialUrls(['not a url'])).toEqual([])
+    expect(handleSocialUrls(['javascript:alert(1)'])).toEqual([])
+    expect(
+      handleSocialUrls(['data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=='])
+    ).toEqual([])
+    expect(handleSocialUrls(['/relative/path'])).toEqual([])
   })
 
   test('preserves the original URL and order', () => {
     const urls = ['https://twitter.com/owasp', 'https://www.meetup.com/owasp-london/']
     expect(handleSocialUrls(urls).map((item) => item.url)).toEqual(urls)
+  })
+})
+
+describe('isSafeHttpUrl / getSafeHref', () => {
+  test.each([
+    ['https://owasp.org/project', true],
+    ['http://example.com/page?x=1#frag', true],
+    ['javascript:alert(1)', false],
+    ['JaVaScRiPt:alert(1)', false],
+    ['data:text/html,<script>alert(1)</script>', false],
+    ['vbscript:msgbox(1)', false],
+    ['//evil.example/phish', false],
+    ['/relative/path', false],
+    ['not a url', false],
+    ['', false],
+    [null, false],
+    [undefined, false],
+  ])('isSafeHttpUrl(%s) === %s', (url, expected) => {
+    expect(isSafeHttpUrl(url as string)).toBe(expected)
+  })
+
+  test('getSafeHref falls back to # for unsafe URLs', () => {
+    expect(getSafeHref('https://owasp.org/project')).toBe('https://owasp.org/project')
+    expect(getSafeHref('javascript:alert(1)')).toBe('#')
+    expect(getSafeHref(undefined)).toBe('#')
   })
 })

@@ -8,6 +8,7 @@ import type { Issue } from 'types/issue'
 import type { Milestone } from 'types/milestone'
 import type { PullRequest } from 'types/pullRequest'
 import type { Release } from 'types/release'
+import { getSafeHref } from 'utils/utility'
 import SecondaryCard from 'components/SecondaryCard'
 import { TruncatedText } from 'components/TruncatedText'
 
@@ -137,7 +138,7 @@ const ItemCardList = ({
                     {'url' in item && item.url ? (
                       <Link
                         className="text-blue-400 hover:underline"
-                        href={item.url}
+                        href={getSafeHref(item.url)}
                         rel="noopener noreferrer"
                         target="_blank"
                       >

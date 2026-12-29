@@ -4,7 +4,7 @@ import { IconWrapper } from 'wrappers/IconWrapper'
 import type { CardProps } from 'types/card'
 import { ICONS } from 'utils/data'
 import { getSocialIcon } from 'utils/urlIconMappings'
-import { cn } from 'utils/utility'
+import { cn, getSafeHref } from 'utils/utility'
 import ActionButton from 'components/ActionButton'
 import ContributorAvatar from 'components/ContributorAvatar'
 import DisplayIcon from 'components/DisplayIcon'
@@ -57,7 +57,12 @@ const Card = ({
             </Tooltip>
           )}
           {/* Project title and link */}
-          <Link href={url} target="_blank" rel="noopener noreferrer" className="flex-1">
+          <Link
+            href={getSafeHref(url)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1"
+          >
             <h1
               className="max-w-full text-base font-semibold break-words text-blue-400 hover:text-blue-600 sm:text-lg sm:break-normal lg:text-2xl"
               style={{
@@ -112,7 +117,7 @@ const Card = ({
                 return (
                   <Link
                     key={`${item.title}-${item.url}`}
-                    href={item.url}
+                    href={getSafeHref(item.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="transition-colors"

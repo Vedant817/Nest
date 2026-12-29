@@ -8,6 +8,7 @@ import { useMemo, useEffect, useState } from 'react'
 import { ErrorDisplay, handleAppError } from 'app/global-error'
 import { GetModuleMenteeDetailsDocument } from 'types/__generated__/menteeQueries.generated'
 import { DEADLINE_ALL, DEADLINE_OPTIONS, getDeadlineCategory } from 'utils/deadlineUtils'
+import { isSafeHttpUrl } from 'utils/utility'
 import IssuesTable, { type IssueRow } from 'components/IssuesTable'
 import { LabelList } from 'components/LabelList'
 import LoadingSpinner from 'components/LoadingSpinner'
@@ -116,7 +117,7 @@ const MenteeProfilePage = () => {
 
   const handleIssueClick = (issueId: string) => {
     const issue = menteeIssues.find((i) => i.objectID === issueId)
-    if (issue?.url) {
+    if (issue?.url && isSafeHttpUrl(issue.url)) {
       window.open(issue.url, '_blank', 'noopener,noreferrer')
     }
   }

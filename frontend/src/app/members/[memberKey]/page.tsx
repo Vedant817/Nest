@@ -11,6 +11,7 @@ import { GetUserDataDocument } from 'types/__generated__/userQueries.generated'
 import { Badge } from 'types/badge'
 import { User } from 'types/user'
 import { formatDate } from 'utils/dateFormatter'
+import { getSafeHref } from 'utils/utility'
 import Badges from 'components/Badges'
 import Contributions from 'components/cards/Contributions'
 import Contributors from 'components/cards/Contributors'
@@ -51,7 +52,10 @@ export const UserSummary: React.FC<UserSummaryProps> = ({
     <div className="w-full overflow-x-auto text-center lg:text-left">
       <div className="pl-0 lg:pl-4">
         <div className="flex items-center justify-center gap-3 text-center text-sm text-gray-500 lg:justify-start lg:text-left dark:text-gray-400">
-          <Link href={user?.url || '#'} className="text-xl font-bold text-blue-400 hover:underline">
+          <Link
+            href={getSafeHref(user?.url)}
+            className="text-xl font-bold text-blue-400 hover:underline"
+          >
             @{user?.login}
           </Link>
           {user?.badges && user.badges.length > 0 && (

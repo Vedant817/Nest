@@ -9,6 +9,7 @@ import { HiUserGroup } from 'react-icons/hi'
 import { handleAppError, ErrorDisplay } from 'app/global-error'
 import { GetRepositoryDataDocument } from 'types/__generated__/repositoryQueries.generated'
 import { formatDate } from 'utils/dateFormatter'
+import { getSafeHref } from 'utils/utility'
 import Contributors from 'components/cards/Contributors'
 import Header from 'components/cards/Header'
 import IssuesMilestones from 'components/cards/IssuesMilestones'
@@ -76,7 +77,7 @@ const RepositoryDetailsPage = () => {
     {
       label: 'URL',
       value: (
-        <Link href={repository.url} className="text-blue-400 hover:underline">
+        <Link href={getSafeHref(repository.url)} className="text-blue-400 hover:underline">
           {repository.url}
         </Link>
       ),

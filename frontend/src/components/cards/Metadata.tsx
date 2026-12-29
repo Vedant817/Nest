@@ -3,6 +3,7 @@ import { FaChartPie, FaChartLine, FaRectangleList, FaStar } from 'react-icons/fa
 import type { Stats } from 'types/card'
 import type { Chapter } from 'types/chapter'
 import { getSocialIcon } from 'utils/urlIconMappings'
+import { isSafeHttpUrl } from 'utils/utility'
 import AnchorTitle from 'components/AnchorTitle'
 import ChapterMapWrapper from 'components/ChapterMapWrapper'
 import InfoBlock from 'components/InfoBlock'
@@ -177,12 +178,13 @@ const Metadata = ({
 }
 
 const SocialLinks = ({ urls }: { urls: string[] }) => {
-  if (!urls || urls.length === 0) return null
+  const safeUrls = (urls ?? []).filter(isSafeHttpUrl)
+  if (safeUrls.length === 0) return null
   return (
     <div>
       <strong>Social Links</strong>
       <div className="mt-2 flex flex-wrap gap-3">
-        {urls.map((url: string) => {
+        {safeUrls.map((url: string) => {
           const SocialIcon = getSocialIcon(url)
           return (
             <a

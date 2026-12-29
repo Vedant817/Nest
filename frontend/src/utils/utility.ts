@@ -42,8 +42,29 @@ const getHostname = (url: string): string | null => {
   }
 }
 
+/**
+ * Check whether a URL is safe to render as a link target.
+ *
+ * Entity URLs come from upstream data (GitHub/OWASP sync); only absolute
+ * http(s) URLs are allowed, so values such as `javascript:...` or
+ * `data:...` can never become clickable XSS vectors.
+ */
+export const isSafeHttpUrl = (url: string | null | undefined): boolean => {
+  if (!url) return false
+
+  try {
+    const { protocol } = new URL(url)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+export const getSafeHref = (url: string | null | undefined): string =>
+  isSafeHttpUrl(url) ? (url as string) : '#'
+
 export const handleSocialUrls = (relatedUrls: string[]) => {
-  return relatedUrls.map((url) => {
+  return relatedUrls.filter(isSafeHttpUrl).map((url) => {
     const hostname = getHostname(url)
     const match = hostname
       ? urlMappings.find(({ key }) => hostname === key || hostname.endsWith(`.${key}`))

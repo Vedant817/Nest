@@ -15,6 +15,7 @@ import type { RepositoryCardProps } from 'types/project'
 import type { PullRequest } from 'types/pullRequest'
 import type { Release } from 'types/release'
 import { formatDate } from 'utils/dateFormatter'
+import { getSafeHref } from 'utils/utility'
 import Contributors from 'components/cards/Contributors'
 import Header from 'components/cards/Header'
 import IssuesMilestones from 'components/cards/IssuesMilestones'
@@ -71,7 +72,7 @@ const OrganizationDetailsPage = () => {
     {
       label: 'GitHub Profile',
       value: (
-        <Link href={organization.url} className="text-blue-400 hover:underline">
+        <Link href={getSafeHref(organization.url)} className="text-blue-400 hover:underline">
           @{organization.login}
         </Link>
       ),

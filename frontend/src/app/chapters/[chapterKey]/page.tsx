@@ -9,6 +9,7 @@ import type { Chapter } from 'types/chapter'
 import { getContributionDateRange, getContributionStats } from 'utils/contributionDataUtils'
 import { formatDate } from 'utils/dateFormatter'
 import { getLinkableEntityChannels } from 'utils/entityChannels'
+import { getSafeHref } from 'utils/utility'
 import Contributions from 'components/cards/Contributions'
 import Contributors from 'components/cards/Contributors'
 import Header from 'components/cards/Header'
@@ -75,7 +76,7 @@ export default function ChapterDetailsPage() {
     {
       label: 'URL',
       value: (
-        <Link href={chapter.url} className="text-blue-400 hover:underline">
+        <Link href={getSafeHref(chapter.url)} className="text-blue-400 hover:underline">
           {chapter.url}
         </Link>
       ),

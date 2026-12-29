@@ -18,6 +18,7 @@ import { getContributionDateRange, getContributionStats } from 'utils/contributi
 import { formatDate } from 'utils/dateFormatter'
 import { getLinkableEntityChannels } from 'utils/entityChannels'
 import { IS_PROJECT_HEALTH_ENABLED } from 'utils/env.client'
+import { getSafeHref } from 'utils/utility'
 import Contributions from 'components/cards/Contributions'
 import Contributors from 'components/cards/Contributors'
 import Header from 'components/cards/Header'
@@ -90,7 +91,7 @@ const ProjectDetailsPage = () => {
     {
       label: 'URL',
       value: (
-        <Link href={project.url} className="text-blue-400 hover:underline">
+        <Link href={getSafeHref(project.url)} className="text-blue-400 hover:underline">
           {project.url}
         </Link>
       ),
