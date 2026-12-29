@@ -1,6 +1,6 @@
 import { Metadata } from 'next'
 import React from 'react'
-import { apolloClient } from 'server/apolloClient'
+import { getApolloClient } from 'server/apolloClient'
 import {
   GetCertificateDocument,
   type GetCertificateQuery,
@@ -15,7 +15,7 @@ export async function generateMetadata({
   const { certificateId } = await params
   let certificate: GetCertificateQuery['certificate'] | undefined
   try {
-    const { data } = await apolloClient.query({
+    const { data } = await (await getApolloClient()).query({
       query: GetCertificateDocument,
       variables: { id: certificateId },
     })

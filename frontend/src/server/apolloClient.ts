@@ -1,6 +1,7 @@
-import { ApolloClient, InMemoryCache, HttpLink, NormalizedCacheObject } from '@apollo/client'
+import { ApolloClient, InMemoryCache, HttpLink } from '@apollo/client'
 import { setContext } from '@apollo/client/link/context'
 import { cookies } from 'next/headers'
+import { cache } from 'react'
 import { fetchCsrfTokenServer } from 'server/fetchCsrfTokenServer'
 
 async function createApolloClient() {
@@ -21,9 +22,7 @@ async function createApolloClient() {
   })
 
   return new ApolloClient({
-    cache: new InMemoryCache().restore(
-      (globalThis as unknown as { __APOLLO_STATE__?: NormalizedCacheObject }).__APOLLO_STATE__ ?? {}
-    ),
+    cache: new InMemoryCache(),
     link: authLink.concat(httpLink),
     ssrMode: true,
   })
@@ -34,8 +33,20 @@ const noopApolloClient = {
   mutate: async () => ({ data: null }),
   query: async () => ({ data: null }),
 }
-export const apolloClient =
-  process.env.NEXT_SERVER_DISABLE_SSR === 'true' ? noopApolloClient : await createApolloClient()
+
+/**
+ * Get the Apollo client for the current server request.
+ *
+ * React `cache()` memoizes the client within a single request only, so every
+ * request gets a fresh cache: responses never leak across requests or users,
+ * and cached data can never go stale for the lifetime of the process (as it
+ * did with the previous module-level singleton client).
+ */
+export const getApolloClient = cache(async () => {
+  return process.env.NEXT_SERVER_DISABLE_SSR === 'true'
+    ? noopApolloClient
+    : await createApolloClient()
+})
 
 export const getCsrfTokenOnServer = async () => {
   const cookieStore = await cookies()

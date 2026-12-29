@@ -1,13 +1,13 @@
 import { Metadata } from 'next'
 import React, { cache } from 'react'
-import { apolloClient } from 'server/apolloClient'
+import { getApolloClient } from 'server/apolloClient'
 import { GetChapterMetadataDocument } from 'types/__generated__/chapterQueries.generated'
 import { generateSeoMetadata } from 'utils/metaconfig'
 import PageLayout from 'components/PageLayout'
 
 const getChapterMetadata = cache(async (chapterKey: string) => {
   try {
-    const { data } = await apolloClient.query({
+    const { data } = await (await getApolloClient()).query({
       query: GetChapterMetadataDocument,
       variables: { key: chapterKey },
     })

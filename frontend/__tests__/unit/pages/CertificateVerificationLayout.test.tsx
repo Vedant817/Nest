@@ -1,11 +1,12 @@
 import { generateMetadata } from 'app/certificates/[certificateId]/layout'
-import { apolloClient } from 'server/apolloClient'
+import { getApolloClient } from 'server/apolloClient'
 
 jest.mock('server/apolloClient', () => ({
-  apolloClient: { query: jest.fn() },
+  getApolloClient: jest.fn(),
 }))
 
-const mockQuery = apolloClient.query as jest.Mock
+const mockQuery = jest.fn()
+;(getApolloClient as jest.Mock).mockResolvedValue({ query: mockQuery })
 
 const params = Promise.resolve({ certificateId: 'F9DD2BJ9ZYXW' })
 

@@ -1,6 +1,6 @@
 import type { AuthOptions } from 'next-auth'
 import NextAuth from 'next-auth'
-import { apolloClient } from 'server/apolloClient'
+import { getApolloClient } from 'server/apolloClient'
 import { IsChapterLeaderDocument } from 'types/__generated__/chapterQueries.generated'
 import {
   IsAdminDocument,
@@ -21,7 +21,7 @@ jest.mock('next-auth/providers/github', () => ({
 }))
 
 jest.mock('server/apolloClient', () => ({
-  apolloClient: { query: jest.fn() },
+  getApolloClient: jest.fn(),
 }))
 
 jest.mock('utils/env.server', () => ({
@@ -33,7 +33,8 @@ jest.mock('utils/env.server', () => ({
 type JwtCallback = NonNullable<NonNullable<AuthOptions['callbacks']>['jwt']>
 type JwtParams = Parameters<JwtCallback>[0]
 
-const mockQuery = apolloClient.query as jest.Mock
+const mockQuery = jest.fn()
+;(getApolloClient as jest.Mock).mockResolvedValue({ query: mockQuery })
 const authOptions = (NextAuth as unknown as jest.Mock).mock.calls[0][0] as AuthOptions
 const jwt = authOptions.callbacks!.jwt! as (params: Partial<JwtParams>) => ReturnType<JwtCallback>
 

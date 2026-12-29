@@ -1,6 +1,6 @@
 import { Metadata } from 'next'
 import React from 'react'
-import { apolloClient } from 'server/apolloClient'
+import { getApolloClient } from 'server/apolloClient'
 import {
   GetUserDataDocument,
   GetUserMetadataDocument,
@@ -16,7 +16,7 @@ export async function generateMetadata({
   params: Promise<{ memberKey: string }>
 }): Promise<Metadata> {
   const { memberKey } = await params
-  const { data } = await apolloClient.query({
+  const { data } = await (await getApolloClient()).query({
     query: GetUserMetadataDocument,
     variables: {
       key: memberKey,
@@ -44,7 +44,7 @@ export default async function UserDetailsLayout({
 }>) {
   const { memberKey } = await params
 
-  const { data } = await apolloClient.query({
+  const { data } = await (await getApolloClient()).query({
     query: GetUserDataDocument,
     variables: {
       key: memberKey,

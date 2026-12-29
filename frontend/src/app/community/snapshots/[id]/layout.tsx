@@ -1,6 +1,6 @@
 import { Metadata } from 'next'
 import React from 'react'
-import { apolloClient } from 'server/apolloClient'
+import { getApolloClient } from 'server/apolloClient'
 import { GetSnapshotDetailsMetadataDocument } from 'types/__generated__/snapshotQueries.generated'
 import { generateSeoMetadata } from 'utils/metaconfig'
 
@@ -10,7 +10,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id: snapshotKey } = await params
-  const { data } = await apolloClient.query({
+  const { data } = await (await getApolloClient()).query({
     query: GetSnapshotDetailsMetadataDocument,
     variables: { key: snapshotKey },
   })

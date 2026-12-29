@@ -1,13 +1,13 @@
 import { Metadata } from 'next'
 import React, { cache } from 'react'
-import { apolloClient } from 'server/apolloClient'
+import { getApolloClient } from 'server/apolloClient'
 import { GetCommitteeMetadataDocument } from 'types/__generated__/committeeQueries.generated'
 import { generateSeoMetadata } from 'utils/metaconfig'
 import PageLayout from 'components/PageLayout'
 
 const getCommitteeMetadata = cache(async (committeeKey: string) => {
   try {
-    const { data } = await apolloClient.query({
+    const { data } = await (await getApolloClient()).query({
       query: GetCommitteeMetadataDocument,
       variables: { key: committeeKey },
     })

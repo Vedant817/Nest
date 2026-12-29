@@ -1,13 +1,13 @@
 import { Metadata } from 'next'
 import React, { cache } from 'react'
-import { apolloClient } from 'server/apolloClient'
+import { getApolloClient } from 'server/apolloClient'
 import { GetProjectMetadataDocument } from 'types/__generated__/projectQueries.generated'
 import { generateSeoMetadata } from 'utils/metaconfig'
 import PageLayout from 'components/PageLayout'
 
 const getProjectMetadata = cache(async (projectKey: string) => {
   try {
-    const { data } = await apolloClient.query({
+    const { data } = await (await getApolloClient()).query({
       query: GetProjectMetadataDocument,
       variables: { key: projectKey },
     })

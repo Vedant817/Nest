@@ -2,7 +2,7 @@ import DOMPurify from 'isomorphic-dompurify'
 import { Metadata } from 'next'
 import Script from 'next/script'
 import React from 'react'
-import { apolloClient } from 'server/apolloClient'
+import { getApolloClient } from 'server/apolloClient'
 import {
   GetOrganizationDataDocument,
   GetOrganizationMetadataDocument,
@@ -16,7 +16,7 @@ export async function generateMetadata({
   params: Promise<{ organizationKey: string }>
 }): Promise<Metadata | undefined> {
   const { organizationKey } = await params
-  const { data } = await apolloClient.query({
+  const { data } = await (await getApolloClient()).query({
     query: GetOrganizationMetadataDocument,
     variables: {
       login: organizationKey,
@@ -37,7 +37,7 @@ export async function generateMetadata({
 async function generateOrganizationStructuredData(organizationKey: string) {
   // https://developers.google.com/search/docs/appearance/structured-data/organization#structured-data-type-definitions
 
-  const { data } = await apolloClient.query({
+  const { data } = await (await getApolloClient()).query({
     query: GetOrganizationDataDocument,
     variables: {
       login: organizationKey,
@@ -114,7 +114,7 @@ export default async function OrganizationDetailsLayout({
     : null
 
   // Fetch organization name for breadcrumb
-  const { data } = await apolloClient.query({
+  const { data } = await (await getApolloClient()).query({
     query: GetOrganizationMetadataDocument,
     variables: { login: organizationKey },
   })

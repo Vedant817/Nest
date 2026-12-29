@@ -1,7 +1,7 @@
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core'
 import NextAuth, { type AuthOptions } from 'next-auth'
 import GitHubProvider from 'next-auth/providers/github'
-import { apolloClient } from 'server/apolloClient'
+import { getApolloClient } from 'server/apolloClient'
 import { IsChapterLeaderDocument } from 'types/__generated__/chapterQueries.generated'
 import {
   IsAdminDocument,
@@ -22,7 +22,7 @@ async function checkRole<TData>(
   roleLabel: string
 ): Promise<boolean> {
   try {
-    const client = await apolloClient
+    const client = await getApolloClient()
     const { data } = await client.query({
       query: document,
       variables: { login },
