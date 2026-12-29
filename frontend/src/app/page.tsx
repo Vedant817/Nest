@@ -73,22 +73,19 @@ export default function Home() {
   }, [graphQLRequestError])
 
   useEffect(() => {
+    let active = true
+
     const fetchData = async () => {
-      const searchParams = {
-        indexName: 'chapters',
-        query: '',
-        currentPage: 1,
-        hitsPerPage: 1000,
+      const data: AlgoliaResponse<Chapter> = await fetchAlgoliaData('chapters', '', 1, 1000)
+      if (active) {
+        setGeoLocData(data.hits)
       }
-      const data: AlgoliaResponse<Chapter> = await fetchAlgoliaData(
-        searchParams.indexName,
-        searchParams.query,
-        searchParams.currentPage,
-        searchParams.hitsPerPage
-      )
-      setGeoLocData(data.hits)
     }
-    fetchData()
+    void fetchData()
+
+    return () => {
+      active = false
+    }
   }, [])
 
   if (isLoading || !graphQLData || !geoLocData) {

@@ -131,6 +131,26 @@ describe('ChaptersPage Component', () => {
     })
   })
 
+  test('does not refetch the 1000-hit map dataset on page change', async () => {
+    window.scrollTo = jest.fn()
+    ;(fetchAlgoliaData as jest.Mock).mockResolvedValue({
+      hits: mockChapterData.chapters,
+      totalPages: 2,
+    })
+    render(<ChaptersPage />)
+
+    expect(await screen.findByText('Chapter 1')).toBeInTheDocument()
+    const mapCalls = () =>
+      jest.mocked(fetchAlgoliaData).mock.calls.filter((call) => call[3] === 1000)
+    expect(mapCalls()).toHaveLength(1)
+
+    fireEvent.click(screen.getByText('Next Page'))
+
+    await waitFor(() => {
+      expect(mapCalls()).toHaveLength(1)
+    })
+  })
+
   test('renders SearchBar, data, and pagination component concurrently after data is loaded', async () => {
     window.scrollTo = jest.fn()
     ;(fetchAlgoliaData as jest.Mock).mockResolvedValue({

@@ -50,25 +50,30 @@ const ChaptersPage = () => {
     facetFilters,
   })
 
+  // The map always shows every chapter matching the country filter, so it is
+  // fetched once per filter change (not per search page). Refetching on page
+  // changes previously replaced the full map dataset with a 25-hit page slice.
   useEffect(() => {
+    let active = true
+
     const fetchData = async () => {
-      const searchParams = {
-        indexName: 'chapters',
-        query: '',
-        currentPage,
-        hitsPerPage: currentPage === 1 ? 1000 : 25,
-      }
       const data: AlgoliaResponse<Chapter> = await fetchAlgoliaData(
-        searchParams.indexName,
-        searchParams.query,
-        searchParams.currentPage,
-        searchParams.hitsPerPage,
+        'chapters',
+        '',
+        1,
+        1000,
         selectedCountry ? [`idx_country:${selectedCountry}`] : []
       )
-      setGeoLocData(data.hits)
+      if (active) {
+        setGeoLocData(data.hits)
+      }
     }
     void fetchData().catch(handleAppError)
-  }, [currentPage, selectedCountry])
+
+    return () => {
+      active = false
+    }
+  }, [selectedCountry])
 
   const handleCountryChange = (country: string) => {
     setSelectedCountry(country)
