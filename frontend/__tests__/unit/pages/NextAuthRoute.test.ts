@@ -151,18 +151,60 @@ describe('NextAuth route jwt callback', () => {
     expect(token.chapterLeaderRetryAt).toBeUndefined()
   })
 
-  it('still fails sign-in when another role lookup fails', async () => {
+  it('completes sign-in when the project leader lookup fails and schedules a retry', async () => {
     resolveRoles([IsProjectLeaderDocument])
 
-    await expect(
-      jwt({ token: {}, profile: { login: 'testuser' } as unknown as JwtParams['profile'] })
-    ).rejects.toThrow('Failed to fetch project leader status')
+    const token = await jwt({
+      token: {},
+      profile: { login: 'testuser' } as unknown as JwtParams['profile'],
+    })
+
+    expect(token.isLeader).toBeUndefined()
+    expect(token.leaderRetryAt).toBe(NOW + RETRY_INTERVAL_MS)
+    expect(token.isAdmin).toBe(true)
+    expect(warnSpy).toHaveBeenCalled()
+  })
+
+  it('completes sign-in when mentor and mentee lookups fail and retries after the cooldown', async () => {
+    resolveRoles([IsMentorDocument, IsMenteeDocument])
+    const token = await jwt({
+      token: {},
+      profile: { login: 'testuser' } as unknown as JwtParams['profile'],
+    })
+
+    expect(token.isMentor).toBeUndefined()
+    expect(token.mentorRetryAt).toBe(NOW + RETRY_INTERVAL_MS)
+    expect(token.isMentee).toBeUndefined()
+    expect(token.menteeRetryAt).toBe(NOW + RETRY_INTERVAL_MS)
+    expect(mockQuery).toHaveBeenCalledTimes(roleResponses.size)
+
+    mockQuery.mockClear()
+    resolveRoles()
+    nowSpy.mockReturnValue(NOW + RETRY_INTERVAL_MS - 1)
+    await jwt({ token })
+    expect(mockQuery).not.toHaveBeenCalled()
+
+    nowSpy.mockReturnValue(NOW + RETRY_INTERVAL_MS)
+    const refreshed = await jwt({ token })
+    expect(refreshed.isMentor).toBe(false)
+    expect(refreshed.mentorRetryAt).toBeUndefined()
+    expect(refreshed.isMentee).toBe(true)
+    expect(refreshed.menteeRetryAt).toBeUndefined()
+    expect(mockQuery).toHaveBeenCalledTimes(2)
   })
 
   it.each([true, false])('backfills isAdmin=%s for an existing session', async (isAdmin) => {
     mockQuery.mockResolvedValue({ data: { isAdmin } })
 
-    const token = await jwt({ token: { login: 'testuser', isChapterLeader: false } })
+    const token = await jwt({
+      token: {
+        login: 'testuser',
+        isChapterLeader: false,
+        isLeader: false,
+        isMentee: false,
+        isMentor: false,
+      },
+    })
     const sessionCallback = authOptions.callbacks!.session!
     const session = await sessionCallback({
       session: { user: {}, expires: '2099-01-01' },
@@ -179,7 +221,15 @@ describe('NextAuth route jwt callback', () => {
 
   it('retries a failed admin lookup after the cooldown while preserving the session', async () => {
     resolveRoles([IsAdminDocument])
-    const token = await jwt({ token: { login: 'testuser', isChapterLeader: true } })
+    const token = await jwt({
+      token: {
+        login: 'testuser',
+        isChapterLeader: true,
+        isLeader: false,
+        isMentee: false,
+        isMentor: false,
+      },
+    })
     expect(token.isAdmin).toBeUndefined()
     expect(token.isChapterLeader).toBe(true)
 
@@ -195,7 +245,15 @@ describe('NextAuth route jwt callback', () => {
   it('retries the chapter leader lookup for a token missing the flag', async () => {
     resolveRoles()
 
-    const token = await jwt({ token: { login: 'testuser', isAdmin: false, isLeader: false } })
+    const token = await jwt({
+      token: {
+        login: 'testuser',
+        isAdmin: false,
+        isLeader: false,
+        isMentee: false,
+        isMentor: false,
+      },
+    })
 
     expect(token.isChapterLeader).toBe(true)
     expect(mockQuery).toHaveBeenCalledTimes(1)
@@ -221,7 +279,14 @@ describe('NextAuth route jwt callback', () => {
     resolveRoles()
 
     const token = await jwt({
-      token: { login: 'testuser', isAdmin: false, chapterLeaderRetryAt: NOW + 1 },
+      token: {
+        login: 'testuser',
+        isAdmin: false,
+        isLeader: false,
+        isMentee: false,
+        isMentor: false,
+        chapterLeaderRetryAt: NOW + 1,
+      },
     })
 
     expect(mockQuery).not.toHaveBeenCalled()
@@ -233,7 +298,14 @@ describe('NextAuth route jwt callback', () => {
     resolveRoles()
 
     const token = await jwt({
-      token: { login: 'testuser', isAdmin: false, chapterLeaderRetryAt: NOW },
+      token: {
+        login: 'testuser',
+        isAdmin: false,
+        isLeader: false,
+        isMentee: false,
+        isMentor: false,
+        chapterLeaderRetryAt: NOW,
+      },
     })
 
     expect(mockQuery).toHaveBeenCalledTimes(1)
@@ -243,7 +315,14 @@ describe('NextAuth route jwt callback', () => {
 
   it('does not query again once the flag is set', async () => {
     const token = await jwt({
-      token: { login: 'testuser', isAdmin: false, isChapterLeader: false },
+      token: {
+        login: 'testuser',
+        isAdmin: false,
+        isChapterLeader: false,
+        isLeader: false,
+        isMentee: false,
+        isMentor: false,
+      },
     })
 
     expect(token.isChapterLeader).toBe(false)

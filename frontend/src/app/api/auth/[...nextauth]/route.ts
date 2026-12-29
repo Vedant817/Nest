@@ -104,31 +104,36 @@ const authOptions: AuthOptions = {
         const login = (profile as ExtendedProfile).login
         token.login = login
 
+        // A failed lookup leaves the flag unset so the next session refresh retries it
+        // instead of failing sign-in.
+        const withFallback = (promise: Promise<boolean>, roleLabel: string) =>
+          promise.catch((err) => {
+            // eslint-disable-next-line no-console
+            console.warn(`Failed to fetch ${roleLabel} status during sign-in:`, err)
+            return undefined
+          })
+
         const [isLeader, isChapterLeader, isAdmin, isMentor, isMentee] = await Promise.all([
-          checkIfProjectLeader(login),
-          // A failed lookup leaves the flag unset so the next session refresh retries it
-          // instead of failing sign-in.
-          checkIfChapterLeader(login).catch((err) => {
-            // eslint-disable-next-line no-console
-            console.warn('Failed to fetch chapter leader status during sign-in:', err)
-            return undefined
-          }),
-          checkIfAdmin(login).catch((err) => {
-            // eslint-disable-next-line no-console
-            console.warn('Failed to fetch program admin status during sign-in:', err)
-            return undefined
-          }),
-          checkIfMentor(login),
-          checkIfMentee(login),
+          withFallback(checkIfProjectLeader(login), 'project leader'),
+          withFallback(checkIfChapterLeader(login), 'chapter leader'),
+          withFallback(checkIfAdmin(login), 'program admin'),
+          withFallback(checkIfMentor(login), 'mentor'),
+          withFallback(checkIfMentee(login), 'mentee'),
         ])
         token.isLeader = isLeader
         token.isChapterLeader = isChapterLeader
         token.isAdmin = isAdmin
         token.isMentor = isMentor
         token.isMentee = isMentee
+        token.leaderRetryAt =
+          isLeader === undefined ? Date.now() + ROLE_RETRY_INTERVAL_MS : undefined
         token.chapterLeaderRetryAt =
           isChapterLeader === undefined ? Date.now() + ROLE_RETRY_INTERVAL_MS : undefined
         token.adminRetryAt = isAdmin === undefined ? Date.now() + ROLE_RETRY_INTERVAL_MS : undefined
+        token.mentorRetryAt =
+          isMentor === undefined ? Date.now() + ROLE_RETRY_INTERVAL_MS : undefined
+        token.menteeRetryAt =
+          isMentee === undefined ? Date.now() + ROLE_RETRY_INTERVAL_MS : undefined
       } else if (
         token.login &&
         typeof token.isChapterLeader !== 'boolean' &&
@@ -158,6 +163,54 @@ const authOptions: AuthOptions = {
           token.adminRetryAt = Date.now() + ROLE_RETRY_INTERVAL_MS
           // eslint-disable-next-line no-console
           console.warn('Failed to fetch program admin status; will retry later:', err)
+        }
+      }
+
+      if (
+        typeof token.login === 'string' &&
+        token.login &&
+        typeof token.isLeader !== 'boolean' &&
+        Date.now() >= ((token.leaderRetryAt as number | undefined) ?? 0)
+      ) {
+        try {
+          token.isLeader = await checkIfProjectLeader(token.login)
+          token.leaderRetryAt = undefined
+        } catch (err) {
+          token.leaderRetryAt = Date.now() + ROLE_RETRY_INTERVAL_MS
+          // eslint-disable-next-line no-console
+          console.warn('Failed to fetch project leader status; will retry later:', err)
+        }
+      }
+
+      if (
+        typeof token.login === 'string' &&
+        token.login &&
+        typeof token.isMentor !== 'boolean' &&
+        Date.now() >= ((token.mentorRetryAt as number | undefined) ?? 0)
+      ) {
+        try {
+          token.isMentor = await checkIfMentor(token.login)
+          token.mentorRetryAt = undefined
+        } catch (err) {
+          token.mentorRetryAt = Date.now() + ROLE_RETRY_INTERVAL_MS
+          // eslint-disable-next-line no-console
+          console.warn('Failed to fetch mentor status; will retry later:', err)
+        }
+      }
+
+      if (
+        typeof token.login === 'string' &&
+        token.login &&
+        typeof token.isMentee !== 'boolean' &&
+        Date.now() >= ((token.menteeRetryAt as number | undefined) ?? 0)
+      ) {
+        try {
+          token.isMentee = await checkIfMentee(token.login)
+          token.menteeRetryAt = undefined
+        } catch (err) {
+          token.menteeRetryAt = Date.now() + ROLE_RETRY_INTERVAL_MS
+          // eslint-disable-next-line no-console
+          console.warn('Failed to fetch mentee status; will retry later:', err)
         }
       }
 
