@@ -75,16 +75,6 @@ class UserIndexMixin:
         return self.created_at.isoformat()
 
     @property
-    def idx_email(self) -> str:
-        """Get the user's email address for indexing.
-
-        Returns:
-            str: The user's email address, if available.
-
-        """
-        return self.email
-
-    @property
     def idx_key(self) -> str:
         """Get the unique key identifier for this user used in indexing.
 

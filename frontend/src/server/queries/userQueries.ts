@@ -70,7 +70,6 @@ export const GET_USER_DATA = gql`
       createdAt
       contributionScore
       tier
-      email
       followersCount
       followingCount
       id

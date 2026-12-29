@@ -432,9 +432,6 @@ describe('UserDetailsPage', () => {
     render(<UserDetailsPage />)
 
     await waitFor(() => {
-      const emailElement = screen.getByText('testuser@example.com')
-      expect(emailElement).toBeInTheDocument()
-
       const companyElement = screen.getByText('Test Company')
       expect(companyElement).toBeInTheDocument()
 
@@ -604,7 +601,6 @@ describe('UserDetailsPage', () => {
       ...mockUserDetailsData,
       user: {
         ...mockUserDetailsData.user,
-        email: '',
         company: '',
         location: '',
       },
@@ -617,7 +613,7 @@ describe('UserDetailsPage', () => {
 
     render(<UserDetailsPage />)
     await waitFor(() => {
-      expect(screen.getAllByText('N/A').length).toBe(3)
+      expect(screen.getAllByText('N/A').length).toBe(2)
       const bioContainer = screen.getByText('@testuser').closest('div')
       expect(bioContainer).toHaveClass('text-center')
       expect(bioContainer).toHaveClass('lg:text-left')

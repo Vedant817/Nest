@@ -40,7 +40,6 @@ USER_CERTIFICATE_PREFETCH = Prefetch(
         "company",
         "contribution_data",
         "contributions_count",
-        "email",
         "followers_count",
         "following_count",
         "id",

@@ -121,7 +121,6 @@ class TestParamsMapping:
                 "idx_bio",
                 "idx_company",
                 "idx_created_at",
-                "idx_email",
                 "idx_followers_count",
                 "idx_following_count",
                 "idx_key",

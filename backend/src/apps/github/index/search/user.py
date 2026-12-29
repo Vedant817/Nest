@@ -37,7 +37,6 @@ def get_users(
             "idx_company",
             "idx_contributions",
             "idx_created_at",
-            "idx_email",
             "idx_followers_count",
             "idx_following_count",
             "idx_issues_count",

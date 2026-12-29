@@ -39,7 +39,6 @@ def get_blocks(
         "idx_bio",
         "idx_company",
         "idx_contributions",
-        "idx_email",
         "idx_followers_count",
         "idx_following_count",
         "idx_issues_count",

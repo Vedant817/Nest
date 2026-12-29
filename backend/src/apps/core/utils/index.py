@@ -208,7 +208,6 @@ def get_params_for_index(index_name: str) -> dict:
                 "idx_bio",
                 "idx_company",
                 "idx_created_at",
-                "idx_email",
                 "idx_followers_count",
                 "idx_following_count",
                 "idx_key",

@@ -87,7 +87,6 @@ class TestUserIndexMixin:
             ("idx_bio", "Developer bio"),
             ("idx_company", "Test Company"),
             ("idx_created_at", datetime(2021, 1, 1, tzinfo=UTC).isoformat()),
-            ("idx_email", "test@example.com"),
             ("idx_key", "test_user"),
             ("idx_followers_count", 100),
             ("idx_following_count", 50),

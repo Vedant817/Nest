@@ -41,7 +41,6 @@ const UsersPage = () => {
         button={submitButton}
         className="h-64 w-80 bg-white p-6 text-left shadow-lg transition-transform duration-500 hover:scale-105 hover:shadow-xl dark:bg-gray-800 dark:shadow-gray-900/30"
         company={user.company || ''}
-        email={user.email || ''}
         followersCount={user.followersCount}
         location={user.location || ''}
         login={user.login}

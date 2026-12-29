@@ -20,7 +20,6 @@ class UserIndex(IndexBase):
         "idx_contributions",
         "idx_contributions_count",
         "idx_created_at",
-        "idx_email",
         "idx_followers_count",
         "idx_following_count",
         "idx_issues_count",
@@ -58,7 +57,7 @@ class UserIndex(IndexBase):
             "custom",
         ],
         "searchableAttributes": [
-            "unordered(idx_email, idx_login, idx_name)",
+            "unordered(idx_login, idx_name)",
             "unordered(idx_company, idx_location)",
             "unordered(idx_bio)",
         ],

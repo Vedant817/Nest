@@ -29,7 +29,6 @@ class TestUserNode(GraphQLNodeBaseTest):
             "contributions_count",
             "created_at",
             "current_certificate",
-            "email",
             "first_owasp_contribution_at",
             "followers_count",
             "following_count",

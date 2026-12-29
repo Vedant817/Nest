@@ -183,7 +183,6 @@ const UserDetailsPage: React.FC = () => {
 
   const userDetails = [
     { label: 'Joined', value: user?.createdAt ? formatDate(user.createdAt) : 'Not available' },
-    { label: 'Email', value: user?.email || 'N/A' },
     { label: 'Company', value: user?.company || 'N/A' },
     { label: 'Location', value: user?.location || 'N/A' },
   ]
