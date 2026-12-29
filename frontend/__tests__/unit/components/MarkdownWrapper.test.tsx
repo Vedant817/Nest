@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import Markdown from 'components/MarkdownWrapper'
 
-// Mock dompurify and markdown-it for isolation
-jest.mock('dompurify', () => ({
+// Mock isomorphic-dompurify and markdown-it for isolation
+jest.mock('isomorphic-dompurify', () => ({
   sanitize: (html: string) => html,
 }))
 

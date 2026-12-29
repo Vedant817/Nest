@@ -3,6 +3,12 @@ import { axe } from 'jest-axe'
 import { useTheme } from 'next-themes'
 import MarkdownWrapper from 'components/MarkdownWrapper'
 
+// isomorphic-dompurify pulls in a nested jsdom that the Jest jsdom
+// environment cannot load; sanitize is identity-mocked (unit test does the same).
+jest.mock('isomorphic-dompurify', () => ({
+  sanitize: (html: string) => html,
+}))
+
 jest.mock('markdown-it', () => {
   return jest.fn().mockImplementation(() => ({
     render: (content: string) => {

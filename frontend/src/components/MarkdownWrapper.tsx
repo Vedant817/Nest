@@ -1,4 +1,4 @@
-import DOMPurify from 'dompurify'
+import DOMPurify from 'isomorphic-dompurify'
 import markdownit from 'markdown-it'
 import taskLists from 'markdown-it-task-lists'
 
