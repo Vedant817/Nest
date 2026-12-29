@@ -12,5 +12,5 @@ export default async function proxy(request: NextRequest) {
 
 export const config = {
   // Protected routes.
-  matcher: ['/my/mentorship/:path*'],
+  matcher: ['/my/:path*', '/settings/:path*'],
 }

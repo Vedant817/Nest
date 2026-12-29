@@ -20,7 +20,7 @@ jest.mock('next/server', () => ({
 describe('Authentication Proxy', () => {
   it('should export valid config', () => {
     expect(config).toBeDefined()
-    expect(config.matcher).toEqual(expect.arrayContaining(['/my/mentorship/:path*']))
+    expect(config.matcher).toEqual(expect.arrayContaining(['/my/:path*', '/settings/:path*']))
   })
 
   const mockRequest = (url = 'http://localhost/'): NextRequest =>
