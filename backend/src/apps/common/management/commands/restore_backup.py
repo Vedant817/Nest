@@ -4,6 +4,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from apps.api.decorators.cache import invalidate_api_cache
 from apps.core.utils import index
 
 
@@ -15,3 +16,5 @@ class Command(BaseCommand):
         with index.disable_indexing(), transaction.atomic():
             # Run loaddata
             call_command("loaddata", "data/backup.json.gz", "-v", "3")
+
+        invalidate_api_cache()

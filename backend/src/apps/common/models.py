@@ -33,6 +33,15 @@ class BulkSaveModel(models.Model):
         )
         objects.clear()
 
+        # Bulk writes bypass post_save signals; invalidate the REST API cache explicitly.
+        from apps.api.decorators.cache import (  # noqa: PLC0415
+            API_CACHE_INVALIDATING_APP_LABELS,
+            invalidate_api_cache,
+        )
+
+        if model._meta.app_label in API_CACHE_INVALIDATING_APP_LABELS:
+            invalidate_api_cache()
+
 
 class TimestampedModel(models.Model):
     """Base model with auto created_at and updated_at fields."""

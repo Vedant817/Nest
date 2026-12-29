@@ -5,6 +5,8 @@ from django.core.management.base import BaseCommand
 from django.db import connection
 from psycopg2 import sql
 
+from apps.api.decorators.cache import invalidate_api_cache
+
 
 class Command(BaseCommand):
     help = "Purge OWASP Nest data."
@@ -30,3 +32,5 @@ class Command(BaseCommand):
                         )
                     )
                     self.stdout.write(f"Purged {nest_app}.{model.__name__}")
+
+        invalidate_api_cache()

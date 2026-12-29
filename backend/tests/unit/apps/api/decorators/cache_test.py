@@ -7,27 +7,92 @@ from urllib.parse import urlparse
 import pytest
 from django.http import HttpRequest, HttpResponse
 
-from apps.api.decorators.cache import cache_response, generate_key
+from apps.api.decorators.cache import (
+    cache_response,
+    generate_key,
+    invalidate_api_cache,
+    invalidate_api_cache_on_model_change,
+)
 
 
 class TestGenerateCacheKey:
     @pytest.mark.parametrize(
         ("full_path", "prefix", "expected_key"),
         [
-            ("/api/test", "p1", "p1:/api/test"),
-            ("/api/test?a=1", "p2", "p2:/api/test?a=1"),
-            ("/api/test?a=1&b=2", "p3", "p3:/api/test?a=1&b=2"),
-            ("/api/test?b=2&a=1", "p4", "p4:/api/test?b=2&a=1"),
+            ("/api/test", "p1", "p1:v1:/api/test"),
+            ("/api/test?a=1", "p2", "p2:v1:/api/test?a=1"),
+            ("/api/test?a=1&b=2", "p3", "p3:v1:/api/test?a=1&b=2"),
+            ("/api/test?b=2&a=1", "p4", "p4:v1:/api/test?b=2&a=1"),
         ],
     )
-    def test_generate_cache_key(self, full_path, prefix, expected_key):
+    @patch("apps.api.decorators.cache.cache")
+    def test_generate_cache_key(self, mock_cache, full_path, prefix, expected_key):
         """Test cases for the generate cache key function."""
+        mock_cache.get.return_value = None
         request = HttpRequest()
         parsed_url = urlparse(full_path)
         request.path = parsed_url.path
         request.META["QUERY_STRING"] = parsed_url.query
 
         assert generate_key(request, prefix) == expected_key
+
+    @patch("apps.api.decorators.cache.cache")
+    def test_generate_cache_key_uses_bumped_version(self, mock_cache):
+        """Test that the cache key embeds the bumped cache version."""
+        mock_cache.get.return_value = 7
+        request = HttpRequest()
+        request.path = "/api/test"
+
+        assert generate_key(request, "p1") == "p1:v7:/api/test"
+
+
+class TestInvalidateApiCache:
+    """Test cases for API cache invalidation."""
+
+    @patch("apps.api.decorators.cache.settings")
+    @patch("apps.api.decorators.cache.cache")
+    def test_invalidate_bumps_existing_version(self, mock_cache, mock_settings):
+        """Test that invalidation increments the existing cache version."""
+        mock_settings.API_CACHE_PREFIX = "api-response"
+
+        invalidate_api_cache()
+
+        mock_cache.incr.assert_called_once_with("api-response:version")
+        mock_cache.set.assert_not_called()
+
+    @patch("apps.api.decorators.cache.settings")
+    @patch("apps.api.decorators.cache.cache")
+    def test_invalidate_initializes_missing_version(self, mock_cache, mock_settings):
+        """Test that invalidation initializes the cache version when missing."""
+        mock_settings.API_CACHE_PREFIX = "api-response"
+        mock_settings.API_CACHE_TIME_SECONDS = 86400
+        mock_cache.incr.side_effect = ValueError("missing key")
+
+        invalidate_api_cache()
+
+        mock_cache.set.assert_called_once_with("api-response:version", 2, timeout=86400 + 3600)
+
+    @patch("apps.api.decorators.cache.invalidate_api_cache")
+    def test_receiver_invalidates_for_rest_visible_app(self, mock_invalidate):
+        """Test that the signal receiver invalidates for REST-visible apps."""
+        sender = MagicMock()
+        sender._meta.app_label = "owasp"
+
+        invalidate_api_cache_on_model_change(sender)
+
+        mock_invalidate.assert_called_once_with()
+
+    @patch("apps.api.decorators.cache.invalidate_api_cache")
+    def test_receiver_skips_other_apps_and_raw_fixtures(self, mock_invalidate):
+        """Test that the signal receiver skips other apps and raw fixtures."""
+        sender = MagicMock()
+        sender._meta.app_label = "slack"
+        invalidate_api_cache_on_model_change(sender)
+
+        sender._meta.app_label = "owasp"
+        invalidate_api_cache_on_model_change(sender, raw=True)
+
+        mock_invalidate.assert_not_called()
 
 
 class TestCacheResponse:
@@ -52,7 +117,7 @@ class TestCacheResponse:
         response = decorated_view(mock_request)
 
         assert response.status_code == HTTPStatus.OK
-        mock_cache.get.assert_called_once()
+        assert mock_cache.get.call_count == 2  # version lookup + entry lookup
         mock_cache.set.assert_called_once()
         view_func.assert_called_once_with(mock_request)
 
@@ -67,7 +132,7 @@ class TestCacheResponse:
         response = decorated_view(mock_request)
 
         assert response == cached_response
-        mock_cache.get.assert_called_once()
+        assert mock_cache.get.call_count == 2  # version lookup + entry lookup
         mock_cache.set.assert_not_called()
         view_func.assert_not_called()
 
@@ -105,7 +170,7 @@ class TestCacheResponse:
         response = decorated_view(mock_request)
 
         assert response.status_code == status_code
-        mock_cache.get.assert_called_once()
+        assert mock_cache.get.call_count == 2  # version lookup + entry lookup
         mock_cache.set.assert_not_called()
         view_func.assert_called_once_with(mock_request)
 
@@ -118,7 +183,7 @@ class TestCacheResponse:
         decorated_view = cache_response(ttl=60)(view_func)
 
         assert decorated_view(mock_request).status_code == HTTPStatus.OK
-        mock_cache.get.assert_called_once()
+        assert mock_cache.get.call_count == 2  # version lookup + entry lookup
         mock_cache.set.assert_called_once()
 
     @patch("apps.api.decorators.cache.settings")
@@ -136,7 +201,7 @@ class TestCacheResponse:
 
         response = decorated_view(mock_request)
         assert response.status_code == HTTPStatus.OK
-        mock_cache.get.assert_called_once()
+        assert mock_cache.get.call_count == 2  # version lookup + entry lookup
         cache_key = mock_cache.get.call_args[0][0]
         assert cache_key.startswith("test_prefix:")
         mock_cache.set.assert_called_once_with(cache_key, response, timeout=300)
