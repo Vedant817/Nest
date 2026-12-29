@@ -162,6 +162,11 @@ resource "aws_iam_role_policy_attachment" "ecs_task_role_fixtures_s3_access" {
   role       = aws_iam_role.ecs_task_role.name
 }
 
+resource "aws_iam_role_policy_attachment" "ecs_task_role_static_collectstatic_access" {
+  policy_arn = var.static_collectstatic_policy_arn
+  role       = aws_iam_role.ecs_task_role.name
+}
+
 resource "aws_iam_policy" "ecs_task_role_kms" {
   description = "Allow ECS task role to use KMS key for encryption and decryption"
   name        = "${var.project_name}-${var.environment}-ecs-task-kms-policy"
@@ -415,7 +420,7 @@ module "migrate_task" {
   source = "./modules/task"
 
   aws_region                   = var.aws_region
-  command                      = ["/bin/sh", "-c", "EXEC_MODE=direct make migrate"]
+  command                      = ["/bin/sh", "-c", "EXEC_MODE=direct make migrate && EXEC_MODE=direct make collect-static"]
   common_tags                  = var.common_tags
   container_secrets_refs       = var.container_secrets_refs
   cpu                          = var.migrate_task_cpu

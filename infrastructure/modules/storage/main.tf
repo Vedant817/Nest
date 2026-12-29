@@ -60,9 +60,34 @@ module "static_bucket" {
   })
 }
 
-resource "aws_iam_policy" "static_read_write" {
-  name        = "${var.project_name}-${var.environment}-static-read-write"
-  description = "Allows read/write access to the static files S3 bucket"
+# The long-running backend service task role gets read-only access: it must
+# never be able to overwrite or delete the public static bucket's objects.
+# collectstatic runs only in the one-off migrate task (see modules/tasks).
+resource "aws_iam_policy" "static_read_only" {
+  name        = "${var.project_name}-${var.environment}-static-read-only"
+  description = "Allows read-only access to the static files S3 bucket"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "s3:GetObject",
+        "s3:ListBucket"
+      ]
+      Resource = [
+        module.static_bucket.arn,
+        "${module.static_bucket.arn}/*"
+      ]
+    }]
+  })
+  tags = var.common_tags
+}
+
+# Used only by the one-off ECS tasks role for `collectstatic` during deploys.
+# Deliberately excludes s3:DeleteObject.
+resource "aws_iam_policy" "static_collectstatic" {
+  name        = "${var.project_name}-${var.environment}-static-collectstatic"
+  description = "Allows writing static files to the static S3 bucket without delete access"
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -70,7 +95,6 @@ resource "aws_iam_policy" "static_read_write" {
       Action = [
         "s3:GetObject",
         "s3:PutObject",
-        "s3:DeleteObject",
         "s3:ListBucket"
       ]
       Resource = [

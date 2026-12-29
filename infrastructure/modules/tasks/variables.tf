@@ -62,6 +62,11 @@ variable "fixtures_bucket_name" {
   type        = string
 }
 
+variable "static_collectstatic_policy_arn" {
+  description = "The ARN of the static files collectstatic (write without delete) IAM policy."
+  type        = string
+}
+
 variable "image_tag" {
   description = "The Docker image tag to use for ECS tasks."
   type        = string

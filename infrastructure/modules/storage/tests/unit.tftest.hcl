@@ -53,8 +53,13 @@ run "test_static_iam_policy_name_format" {
   command = plan
 
   assert {
-    condition     = aws_iam_policy.static_read_write.name == "${var.project_name}-${var.environment}-static-read-write"
-    error_message = "Static IAM policy name must follow format: {project}-{environment}-static-read-write."
+    condition     = aws_iam_policy.static_read_only.name == "${var.project_name}-${var.environment}-static-read-only"
+    error_message = "Static read-only IAM policy name must follow format: {project}-{environment}-static-read-only."
+  }
+
+  assert {
+    condition     = aws_iam_policy.static_collectstatic.name == "${var.project_name}-${var.environment}-static-collectstatic"
+    error_message = "Static collectstatic IAM policy name must follow format: {project}-{environment}-static-collectstatic."
   }
 }
 

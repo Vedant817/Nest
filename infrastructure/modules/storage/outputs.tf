@@ -18,9 +18,14 @@ output "shared_data_bucket_name" {
   value       = one(module.shared_data_bucket[*].bucket_id)
 }
 
-output "static_read_write_policy_arn" {
-  description = "The ARN of the static files read/write IAM policy."
-  value       = aws_iam_policy.static_read_write.arn
+output "static_read_only_policy_arn" {
+  description = "The ARN of the static files read-only IAM policy."
+  value       = aws_iam_policy.static_read_only.arn
+}
+
+output "static_collectstatic_policy_arn" {
+  description = "The ARN of the static files collectstatic (write without delete) IAM policy."
+  value       = aws_iam_policy.static_collectstatic.arn
 }
 
 output "static_s3_bucket_name" {

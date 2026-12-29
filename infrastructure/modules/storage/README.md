@@ -27,7 +27,8 @@
 | Name | Type |
 | ---- | ---- |
 | [aws_iam_policy.fixtures_read_only](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
-| [aws_iam_policy.static_read_write](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
+| [aws_iam_policy.static_collectstatic](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
+| [aws_iam_policy.static_read_only](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
 | [random_id.suffix](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
 
 ## Inputs
@@ -49,6 +50,7 @@
 | <a name="output_fixtures_s3_bucket_arn"></a> [fixtures\_s3\_bucket\_arn](#output\_fixtures\_s3\_bucket\_arn) | The ARN of the S3 bucket for fixtures. |
 | <a name="output_fixtures_s3_bucket_name"></a> [fixtures\_s3\_bucket\_name](#output\_fixtures\_s3\_bucket\_name) | The name of the S3 bucket for fixtures. |
 | <a name="output_shared_data_bucket_name"></a> [shared\_data\_bucket\_name](#output\_shared\_data\_bucket\_name) | The name of the global shared public data S3 bucket (e.g. nest.dump). |
-| <a name="output_static_read_write_policy_arn"></a> [static\_read\_write\_policy\_arn](#output\_static\_read\_write\_policy\_arn) | The ARN of the static files read/write IAM policy. |
+| <a name="output_static_collectstatic_policy_arn"></a> [static\_collectstatic\_policy\_arn](#output\_static\_collectstatic\_policy\_arn) | The ARN of the static files collectstatic (write without delete) IAM policy. |
+| <a name="output_static_read_only_policy_arn"></a> [static\_read\_only\_policy\_arn](#output\_static\_read\_only\_policy\_arn) | The ARN of the static files read-only IAM policy. |
 | <a name="output_static_s3_bucket_name"></a> [static\_s3\_bucket\_name](#output\_static\_s3\_bucket\_name) | The name of the S3 bucket for static files. |
 <!-- END_TF_DOCS -->

@@ -98,7 +98,7 @@ module "backend" {
   security_group_id               = module.security.backend_sg_id
   service_name                    = "backend"
   target_group_arn                = module.alb.backend_target_group_arn
-  task_role_policy_arns           = [module.storage.static_read_write_policy_arn]
+  task_role_policy_arns           = [module.storage.static_read_only_policy_arn]
   use_fargate_spot                = var.backend_use_fargate_spot
 }
 
@@ -278,21 +278,22 @@ module "storage" {
 module "tasks" {
   source = "../modules/tasks"
 
-  aws_region                    = var.aws_region
-  common_tags                   = local.common_tags
-  container_secrets_refs        = local.backend_runtime_secrets_refs
-  ecr_repository_arn            = module.backend.ecr_repository_arn
-  ecr_repository_url            = module.backend.ecr_repository_url
-  ecs_sg_id                     = module.security.tasks_sg_id
-  enable_cron_tasks             = var.enable_cron_tasks
-  environment                   = var.environment
-  fixtures_bucket_name          = module.storage.fixtures_s3_bucket_name
-  fixtures_read_only_policy_arn = module.storage.fixtures_read_only_policy_arn
-  image_tag                     = var.backend_image_tag
-  kms_key_arn                   = module.kms.key_arn
-  private_subnet_ids            = module.networking.private_subnet_ids
-  permissions_boundary_arn      = local.permissions_boundary_arn
-  project_name                  = var.project_name
-  secret_arns                   = local.backend_runtime_secret_arns
-  use_fargate_spot              = var.tasks_use_fargate_spot
+  aws_region                      = var.aws_region
+  common_tags                     = local.common_tags
+  container_secrets_refs          = local.backend_runtime_secrets_refs
+  ecr_repository_arn              = module.backend.ecr_repository_arn
+  ecr_repository_url              = module.backend.ecr_repository_url
+  ecs_sg_id                       = module.security.tasks_sg_id
+  enable_cron_tasks               = var.enable_cron_tasks
+  environment                     = var.environment
+  fixtures_bucket_name            = module.storage.fixtures_s3_bucket_name
+  fixtures_read_only_policy_arn   = module.storage.fixtures_read_only_policy_arn
+  image_tag                       = var.backend_image_tag
+  kms_key_arn                     = module.kms.key_arn
+  private_subnet_ids              = module.networking.private_subnet_ids
+  permissions_boundary_arn        = local.permissions_boundary_arn
+  project_name                    = var.project_name
+  secret_arns                     = local.backend_runtime_secret_arns
+  static_collectstatic_policy_arn = module.storage.static_collectstatic_policy_arn
+  use_fargate_spot                = var.tasks_use_fargate_spot
 }

@@ -7,7 +7,6 @@ CONTAINER_IP=$(hostname -i)
 export DJANGO_ALLOWED_HOSTS="${DJANGO_ALLOWED_HOSTS},${CONTAINER_IP}"
 
 python manage.py migrate
-python manage.py collectstatic --noinput
 python manage.py clear_cache
 
 gunicorn wsgi:application \

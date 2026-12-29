@@ -25,20 +25,21 @@ mock_provider "aws" {
 }
 
 variables {
-  aws_region                    = "us-east-2"
-  common_tags                   = { Environment = "test", Project = "nest" }
-  container_secrets_refs        = {}
-  ecr_repository_arn            = "arn:aws:ecr:us-east-2:123456789012:repository/nest-test-backend"
-  ecr_repository_url            = "123456789012.dkr.ecr.us-east-2.amazonaws.com/nest-test-backend"
-  ecs_sg_id                     = "sg-12345678"
-  enable_cron_tasks             = true
-  environment                   = "test"
-  fixtures_bucket_name          = "nest-fixtures-abcd1234"
-  fixtures_read_only_policy_arn = "arn:aws:iam::123456789012:policy/test-fixtures-policy"
-  image_tag                     = "test-tag"
-  kms_key_arn                   = "arn:aws:kms:us-east-2:123456789012:key/12345678-1234-1234-1234-123456789012"
-  private_subnet_ids            = ["subnet-12345678"]
-  project_name                  = "nest"
+  aws_region                      = "us-east-2"
+  common_tags                     = { Environment = "test", Project = "nest" }
+  container_secrets_refs          = {}
+  ecr_repository_arn              = "arn:aws:ecr:us-east-2:123456789012:repository/nest-test-backend"
+  ecr_repository_url              = "123456789012.dkr.ecr.us-east-2.amazonaws.com/nest-test-backend"
+  ecs_sg_id                       = "sg-12345678"
+  enable_cron_tasks               = true
+  environment                     = "test"
+  fixtures_bucket_name            = "nest-fixtures-abcd1234"
+  fixtures_read_only_policy_arn   = "arn:aws:iam::123456789012:policy/test-fixtures-policy"
+  static_collectstatic_policy_arn = "arn:aws:iam::123456789012:policy/test-static-collectstatic-policy"
+  image_tag                       = "test-tag"
+  kms_key_arn                     = "arn:aws:kms:us-east-2:123456789012:key/12345678-1234-1234-1234-123456789012"
+  private_subnet_ids              = ["subnet-12345678"]
+  project_name                    = "nest"
 }
 
 run "test_cron_tasks_disabled_removes_schedules" {
