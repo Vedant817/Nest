@@ -15,6 +15,7 @@ from apps.owasp.api.internal.nodes.common import GenericEntityNode
 from apps.owasp.api.internal.nodes.project_health_metrics import (
     ProjectHealthMetricsNode,
 )
+from apps.owasp.api.internal.permissions.project_health_metrics import HasDashboardAccess
 from apps.owasp.models.project import Project
 
 RECENT_ISSUES_LIMIT = 5
@@ -51,21 +52,30 @@ class ProjectNode(GenericEntityNode):
 
     @strawberry_django.field(prefetch_related=["health_metrics"])
     def health_metrics_list(
-        self, root: Project, limit: int = 30
+        self, root: Project, info: strawberry.Info, limit: int = 30
     ) -> list[ProjectHealthMetricsNode]:
         """Resolve project health metrics for chart display.
 
         Returns the N most recent metrics in chronological order (oldest to newest)
-        so charts display correctly from left to right.
+        so charts display correctly from left to right. Returns an empty list
+        without dashboard access (public project pages embed this field).
         """
+        if not HasDashboardAccess().has_permission(root, info):
+            return []
+
         if (normalized_limit := normalize_limit(limit, MAX_LIMIT)) is None:
             return []
 
         return list(reversed(root.health_metrics.order_by("-nest_created_at")[:normalized_limit]))
 
     @strawberry_django.field(prefetch_related=["health_metrics"])
-    def health_metrics_latest(self, root: Project) -> ProjectHealthMetricsNode | None:
-        """Resolve latest project health metrics."""
+    def health_metrics_latest(
+        self, root: Project, info: strawberry.Info
+    ) -> ProjectHealthMetricsNode | None:
+        """Resolve latest project health metrics. Returns None without dashboard access."""
+        if not HasDashboardAccess().has_permission(root, info):
+            return None
+
         return root.health_metrics.order_by("-nest_created_at").first()
 
     @strawberry_django.field

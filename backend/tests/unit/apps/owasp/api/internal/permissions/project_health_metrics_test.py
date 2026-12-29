@@ -68,16 +68,19 @@ class TestHasDashboardAccess:
 
         assert result
 
-    def test_permission_in_staging_environment(self, permission, settings):
-        """Test permission is granted in Staging environment."""
+    def test_permission_denied_for_non_staff_in_staging_environment(
+        self, permission, settings, mock_info_with_authenticated_non_staff
+    ):
+        """Test permission is denied for non-staff in Staging environment."""
         settings.IS_E2E_ENVIRONMENT = False
         settings.IS_FUZZ_ENVIRONMENT = False
         settings.IS_STAGING_ENVIRONMENT = True
 
-        info = Mock()
-        result = permission.has_permission(source=None, info=info)
+        result = permission.has_permission(
+            source=None, info=mock_info_with_authenticated_non_staff
+        )
 
-        assert result
+        assert not result
 
     def test_permission_with_authenticated_staff(
         self, permission, settings, mock_info_with_authenticated_staff

@@ -150,15 +150,24 @@ class TestProjectNodeResolvers:
                 return field.base_resolver.wrapped_func if field.base_resolver else None
         return None
 
+    @staticmethod
+    def _mock_info(*, is_staff):
+        """Create a mock GraphQL info with the given staff status."""
+        info = MagicMock()
+        info.context.request.user.is_authenticated = True
+        info.context.request.user.github_user.is_owasp_staff = is_staff
+        return info
+
     def test_health_metrics_list_with_invalid_limit(self):
         """Test health_metrics_list returns empty list for invalid limit."""
         resolver = self._get_resolver("health_metrics_list")
         mock_project = MagicMock()
+        staff_info = self._mock_info(is_staff=True)
 
-        result = resolver(None, mock_project, limit=0)
+        result = resolver(None, mock_project, staff_info, limit=0)
         assert result == []
 
-        result = resolver(None, mock_project, limit=-5)
+        result = resolver(None, mock_project, staff_info, limit=-5)
         assert result == []
 
     def test_health_metrics_list_with_valid_limit(self):
@@ -170,10 +179,20 @@ class TestProjectNodeResolvers:
         mock_sliced.__reversed__ = lambda _: iter(mock_metrics)
         mock_project.health_metrics.order_by.return_value.__getitem__.return_value = mock_sliced
 
-        result = resolver(None, mock_project, limit=10)
+        result = resolver(None, mock_project, self._mock_info(is_staff=True), limit=10)
 
         mock_project.health_metrics.order_by.assert_called_once_with("-nest_created_at")
         assert result == mock_metrics
+
+    def test_health_metrics_list_without_dashboard_access(self):
+        """Test health_metrics_list returns empty list without dashboard access."""
+        resolver = self._get_resolver("health_metrics_list")
+        mock_project = MagicMock()
+
+        result = resolver(None, mock_project, self._mock_info(is_staff=False), limit=10)
+
+        assert result == []
+        mock_project.health_metrics.order_by.assert_not_called()
 
     def test_health_metrics_latest(self):
         """Test health_metrics_latest returns latest metric."""
@@ -182,7 +201,7 @@ class TestProjectNodeResolvers:
         mock_latest = MagicMock()
         mock_project.health_metrics.order_by.return_value.first.return_value = mock_latest
 
-        result = resolver(None, mock_project)
+        result = resolver(None, mock_project, self._mock_info(is_staff=True))
 
         mock_project.health_metrics.order_by.assert_called_once_with("-nest_created_at")
         assert result == mock_latest
@@ -193,9 +212,19 @@ class TestProjectNodeResolvers:
         mock_project = MagicMock()
         mock_project.health_metrics.order_by.return_value.first.return_value = None
 
-        result = resolver(None, mock_project)
+        result = resolver(None, mock_project, self._mock_info(is_staff=True))
 
         assert result is None
+
+    def test_health_metrics_latest_without_dashboard_access(self):
+        """Test health_metrics_latest returns None without dashboard access."""
+        resolver = self._get_resolver("health_metrics_latest")
+        mock_project = MagicMock()
+
+        result = resolver(None, mock_project, self._mock_info(is_staff=False))
+
+        assert result is None
+        mock_project.health_metrics.order_by.assert_not_called()
 
     def test_recent_milestones_with_invalid_limit(self):
         """Test recent_milestones returns empty list for invalid limit."""

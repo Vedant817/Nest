@@ -14,11 +14,7 @@ class HasDashboardAccess(BasePermission):
         return (
             True
             # TODO(arkid15r): Remove the environment check when we have proper auth in place.
-            if (
-                settings.IS_E2E_ENVIRONMENT
-                or settings.IS_FUZZ_ENVIRONMENT
-                or settings.IS_STAGING_ENVIRONMENT
-            )
+            if (settings.IS_E2E_ENVIRONMENT or settings.IS_FUZZ_ENVIRONMENT)
             else (
                 (user := info.context.request.user)
                 and user.is_authenticated
