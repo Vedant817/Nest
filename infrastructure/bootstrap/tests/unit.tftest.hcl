@@ -57,10 +57,48 @@ run "test_role_cannot_change_its_own_identity" {
       toset(jsondecode(aws_iam_role_policy.self_protection.policy).Statement[0].Resource) == toset([
         "arn:aws:iam::160885282306:policy/${var.project_name}-${var.environment}-*-terraform",
         "arn:aws:iam::160885282306:role/${var.project_name}-${var.environment}-bootstrap",
+        "arn:aws:iam::160885282306:role/${var.project_name}-${var.environment}-image-build",
+        "arn:aws:iam::160885282306:role/${var.project_name}-${var.environment}-image-scan",
+        "arn:aws:iam::160885282306:role/${var.project_name}-${var.environment}-image-sign",
         "arn:aws:iam::160885282306:role/${var.project_name}-${var.environment}-terraform",
       ]),
     ])
-    error_message = "The OpenTofu role must be denied every non-read IAM action on itself, its policies and the bootstrap role."
+    error_message = "The OpenTofu role must be denied every non-read IAM action on itself, its policies, the bootstrap role and the image job roles."
+  }
+}
+
+run "test_image_job_roles_are_least_privilege" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      toset(keys(aws_iam_role.image_job)) == toset(["image-build", "image-scan", "image-sign"]),
+      aws_iam_role.image_job["image-build"].name == "${var.project_name}-${var.environment}-image-build",
+      aws_iam_role.image_job["image-scan"].name == "${var.project_name}-${var.environment}-image-scan",
+      aws_iam_role.image_job["image-sign"].name == "${var.project_name}-${var.environment}-image-sign",
+      aws_iam_role.image_job["image-build"].permissions_boundary == "arn:aws:iam::160885282306:policy/${var.project_name}-${var.environment}-permissions-boundary-terraform",
+      aws_iam_role.image_job["image-scan"].permissions_boundary == "arn:aws:iam::160885282306:policy/${var.project_name}-${var.environment}-permissions-boundary-terraform",
+      aws_iam_role.image_job["image-sign"].permissions_boundary == "arn:aws:iam::160885282306:policy/${var.project_name}-${var.environment}-permissions-boundary-terraform",
+    ])
+    error_message = "Image jobs must use dedicated boundary-capped roles, not the OpenTofu role."
+  }
+
+  assert {
+    condition = alltrue([
+      !contains(flatten([for statement in jsondecode(aws_iam_policy.image_job["image-scan"].policy).Statement : statement.Action]), "ecr:PutImage"),
+      contains(flatten([for statement in jsondecode(aws_iam_policy.image_job["image-build"].policy).Statement : statement.Action]), "ecr:PutImage"),
+      contains(flatten([for statement in jsondecode(aws_iam_policy.image_job["image-sign"].policy).Statement : statement.Action]), "ecr:PutImage"),
+    ])
+    error_message = "Only the image build and sign roles may push to ECR; the scan role is read-only."
+  }
+
+  assert {
+    condition = alltrue([
+      contains(flatten([for statement in jsondecode(aws_iam_policy.image_job["image-build"].policy).Statement : statement.Resource]), "arn:aws:ecr:${var.aws_region}:160885282306:repository/${var.project_name}-${var.environment}-backend-cache"),
+      !contains(flatten([for statement in jsondecode(aws_iam_policy.image_job["image-scan"].policy).Statement : statement.Resource]), "arn:aws:ecr:${var.aws_region}:160885282306:repository/${var.project_name}-${var.environment}-backend-cache"),
+      !contains(flatten([for statement in jsondecode(aws_iam_policy.image_job["image-sign"].policy).Statement : statement.Resource]), "arn:aws:ecr:${var.aws_region}:160885282306:repository/${var.project_name}-${var.environment}-backend-cache"),
+    ])
+    error_message = "Only the image build role may write the ECR cache repositories."
   }
 }
 

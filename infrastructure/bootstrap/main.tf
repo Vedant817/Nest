@@ -18,6 +18,54 @@ locals {
 
   github_oidc_host = "token.actions.githubusercontent.com"
 
+  # Per-job OIDC roles for the image pipeline: each carries only the ECR
+  # actions its job needs, on this environment's repositories only.
+  image_job_roles = {
+    image-build = {
+      actions = [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:BatchGetImage",
+        "ecr:CompleteLayerUpload",
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:InitiateLayerUpload",
+        "ecr:PutImage",
+        "ecr:UploadLayerPart",
+      ]
+      repositories = [
+        "${var.project_name}-${var.environment}-backend",
+        "${var.project_name}-${var.environment}-backend-cache",
+        "${var.project_name}-${var.environment}-frontend",
+        "${var.project_name}-${var.environment}-frontend-cache",
+      ]
+    }
+    image-scan = {
+      actions = [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer",
+      ]
+      repositories = [
+        "${var.project_name}-${var.environment}-backend",
+        "${var.project_name}-${var.environment}-frontend",
+      ]
+    }
+    image-sign = {
+      actions = [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:BatchGetImage",
+        "ecr:CompleteLayerUpload",
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:InitiateLayerUpload",
+        "ecr:PutImage",
+        "ecr:UploadLayerPart",
+      ]
+      repositories = [
+        "${var.project_name}-${var.environment}-backend",
+        "${var.project_name}-${var.environment}-frontend",
+      ]
+    }
+  }
+
   # IAM managed policy size limit in characters
   iam_policy_size_limit = 6144
 
@@ -601,6 +649,9 @@ data "aws_iam_policy_document" "self_protection" {
     resources = [
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project_name}-${var.environment}-*-terraform",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.project_name}-${var.environment}-bootstrap",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.project_name}-${var.environment}-image-build",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.project_name}-${var.environment}-image-scan",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.project_name}-${var.environment}-image-sign",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.project_name}-${var.environment}-terraform",
     ]
   }
@@ -624,6 +675,19 @@ data "aws_iam_policy_document" "permissions_boundary" {
       "ecr:BatchCheckLayerAvailability",
       "ecr:BatchGetImage",
       "ecr:GetDownloadUrlForLayer",
+    ]
+    resources = ["arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${var.project_name}-${var.environment}-*"]
+  }
+
+  # Image pipeline roles: push release and cache layers to this environment's repositories.
+  statement {
+    sid    = "ECRPush"
+    effect = "Allow"
+    actions = [
+      "ecr:CompleteLayerUpload",
+      "ecr:InitiateLayerUpload",
+      "ecr:PutImage",
+      "ecr:UploadLayerPart",
     ]
     resources = ["arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${var.project_name}-${var.environment}-*"]
   }
@@ -902,4 +966,76 @@ resource "aws_iam_role_policy_attachment" "attach_part_two" {
 resource "aws_iam_role_policy_attachment" "attach_part_three" {
   role       = aws_iam_role.terraform.name
   policy_arn = aws_iam_policy.part_three.arn
+}
+
+# Per-job OIDC roles for the image pipeline. Previously the image build, scan
+# and sign jobs assumed the OpenTofu (terraform) role -- full infrastructure
+# control -- just to push to and pull from ECR, so a compromised image job
+# could reconfigure the environment. These roles trust the same GitHub
+# environment OIDC token, but each carries only the ECR actions its job needs
+# (see local.image_job_roles), and the permissions boundary above caps them
+# even if their policies are edited later.
+data "aws_iam_policy_document" "image_job" {
+  for_each = local.image_job_roles
+
+  statement {
+    sid     = "ECRAccess"
+    effect  = "Allow"
+    actions = each.value.actions
+    resources = [
+      for repository in each.value.repositories : "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${repository}"
+    ]
+  }
+
+  statement {
+    sid       = "ECRAuth"
+    effect    = "Allow"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role" "image_job" {
+  depends_on           = [aws_iam_policy.permissions_boundary]
+  for_each             = local.image_job_roles
+  name                 = "${var.project_name}-${var.environment}-${each.key}"
+  max_session_duration = 3600
+  permissions_boundary = local.permissions_boundary_arn
+
+  tags = merge(local.common_tags, {
+    Name = "${var.project_name}-${var.environment}-${each.key}"
+  })
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = ["sts:AssumeRoleWithWebIdentity"]
+        Condition = {
+          StringEquals = {
+            "${local.github_oidc_host}:aud" = "sts.amazonaws.com"
+            "${local.github_oidc_host}:sub" = "repo:${var.github_repository}:environment:${var.environment}"
+          }
+        }
+        Effect = "Allow"
+        Principal = {
+          Federated = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/${local.github_oidc_host}"
+        }
+      },
+    ]
+  })
+}
+
+resource "aws_iam_policy" "image_job" {
+  for_each = local.image_job_roles
+
+  name   = "${var.project_name}-${var.environment}-${each.key}"
+  policy = data.aws_iam_policy_document.image_job[each.key].json
+}
+
+resource "aws_iam_role_policy_attachment" "image_job" {
+  for_each = local.image_job_roles
+
+  role       = aws_iam_role.image_job[each.key].name
+  policy_arn = aws_iam_policy.image_job[each.key].arn
 }

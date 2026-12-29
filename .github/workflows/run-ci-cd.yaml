@@ -218,7 +218,7 @@ jobs:
     with:
       aws_account_id: ${{ inputs.aws_account_id }}
       aws_region: ${{ inputs.aws_region }}
-      aws_role_name: nest-${{ inputs.environment }}-terraform
+      aws_role_name: nest-${{ inputs.environment }}-image-build
       aws_role_session_name: github-actions-${{ inputs.environment }}-image-build
       backend_ecr_cache_repo: nest-${{ inputs.environment }}-backend-cache
       backend_ecr_repo: nest-${{ inputs.environment }}-backend
@@ -251,7 +251,7 @@ jobs:
     with:
       aws_account_id: ${{ inputs.aws_account_id }}
       aws_region: ${{ inputs.aws_region }}
-      aws_role_name: nest-${{ inputs.environment }}-terraform
+      aws_role_name: nest-${{ inputs.environment }}-image-scan
       aws_role_session_name: github-actions-${{ inputs.environment }}-image-scan
       backend_ecr_repo: nest-${{ inputs.environment }}-backend
       environment: ${{ inputs.environment }}
@@ -272,7 +272,7 @@ jobs:
     with:
       aws_account_id: ${{ inputs.aws_account_id }}
       aws_region: ${{ inputs.aws_region }}
-      aws_role_name: nest-${{ inputs.environment }}-terraform
+      aws_role_name: nest-${{ inputs.environment }}-image-sign
       aws_role_session_name: github-actions-${{ inputs.environment }}-image-sign
       backend_ecr_repo: nest-${{ inputs.environment }}-backend
       environment: ${{ inputs.environment }}
