@@ -2,6 +2,7 @@ set -euo pipefail
 
 usage() {
   echo "Usage: $0 sign|verify <account>.dkr.ecr.<region>.amazonaws.com/<repo>:<tag>" >&2
+  echo "       $0 sign|verify <account>.dkr.ecr.<region>.amazonaws.com/<repo>@<digest>" >&2
   exit 1
 }
 
@@ -15,11 +16,18 @@ case "$command" in
   *) usage ;;
 esac
 
-repo="${image%:*}"
-tag="${image##*:}"
+if [[ "$image" == *"@sha256:"* ]]; then
+  repo="${image%@*}"
+elif [[ "$image" == *":"* ]]; then
+  repo="${image%:*}"
+else
+  echo "::error::Invalid ECR image reference: ${image}" >&2
+  exit 1
+fi
+
 repo_name="${repo#*.amazonaws.com/}"
 
-if [[ "$repo" == "$image" || -z "$tag" || -z "$repo_name" ]]; then
+if [[ -z "$repo_name" || "$repo_name" == "$repo" ]]; then
   echo "::error::Invalid ECR image reference: ${image}" >&2
   exit 1
 fi

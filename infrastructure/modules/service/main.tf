@@ -22,7 +22,7 @@ locals {
         startPeriod = 100
         timeout     = 5
       }
-      image = "${aws_ecr_repository.main.repository_url}:${var.image_tag}"
+      image = var.image_digest != "" ? "${aws_ecr_repository.main.repository_url}@${var.image_digest}" : "${aws_ecr_repository.main.repository_url}:${var.image_tag}"
       logConfiguration = {
         logDriver = "awslogs"
         options = {

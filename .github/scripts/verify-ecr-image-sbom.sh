@@ -6,6 +6,7 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 usage() {
   echo "Usage: $0 verify <account>.dkr.ecr.<region>.amazonaws.com/<repo>:<tag>" >&2
+  echo "       $0 verify <account>.dkr.ecr.<region>.amazonaws.com/<repo>@<digest>" >&2
   exit 1
 }
 
@@ -13,9 +14,12 @@ usage() {
 [[ "$1" == "verify" ]] || usage
 
 image=$2
-repo="${image%:*}"
 
-if [[ "$repo" == "$image" ]]; then
+if [[ "$image" == *"@sha256:"* ]]; then
+  repo="${image%@*}"
+elif [[ "$image" == *":"* ]]; then
+  repo="${image%:*}"
+else
   echo "::error::Invalid ECR image reference: ${image}" >&2
   exit 1
 fi

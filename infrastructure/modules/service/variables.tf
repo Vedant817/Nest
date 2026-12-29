@@ -99,6 +99,17 @@ variable "health_check_path" {
   }
 }
 
+variable "image_digest" {
+  description = "The Docker image digest (sha256:...) to pin instead of image_tag. Empty uses the tag."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.image_digest == "" || can(regex("^sha256:[0-9a-f]{64}$", var.image_digest))
+    error_message = "Image digest must be empty or a sha256 digest (sha256:<64 hex characters>)."
+  }
+}
+
 variable "image_tag" {
   description = "The Docker image tag."
   type        = string

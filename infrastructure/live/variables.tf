@@ -55,6 +55,17 @@ variable "backend_enable_auto_scaling" {
   default     = false
 }
 
+variable "backend_image_digest" {
+  description = "The Docker backend image digest (sha256:...) to deploy. Empty uses backend_image_tag."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.backend_image_digest == "" || can(regex("^sha256:[0-9a-f]{64}$", var.backend_image_digest))
+    error_message = "Backend image digest must be empty or a sha256 digest (sha256:<64 hex characters>)."
+  }
+}
+
 variable "backend_image_tag" {
   description = "The Docker backend image tag."
   type        = string
@@ -260,6 +271,17 @@ variable "frontend_enable_auto_scaling" {
   description = "Whether to enable auto scaling for frontend."
   type        = bool
   default     = false
+}
+
+variable "frontend_image_digest" {
+  description = "The Docker frontend image digest (sha256:...) to deploy. Empty uses frontend_image_tag."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.frontend_image_digest == "" || can(regex("^sha256:[0-9a-f]{64}$", var.frontend_image_digest))
+    error_message = "Frontend image digest must be empty or a sha256 digest (sha256:<64 hex characters>)."
+  }
 }
 
 variable "frontend_image_tag" {

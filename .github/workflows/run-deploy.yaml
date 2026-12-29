@@ -180,15 +180,35 @@ jobs:
       - name: Install Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
 
+      # Resolve each release tag to its digest once, up front. Signature and
+      # SBOM verification below -- and, via the tfvars passed to OpenTofu, the
+      # ECS task definitions themselves -- all pin that same digest, so a tag
+      # that moves (re-push or delete/re-push) between verification and the
+      # ECS image pull cannot substitute a different artifact.
+      - name: Resolve release image digests
+        id: release-images
+        run: |
+          backend_repo="${BACKEND_IMAGE%:*}"
+          backend_digest=$(bash .github/scripts/ecr-image-digest.sh "$BACKEND_IMAGE")
+          frontend_repo="${FRONTEND_IMAGE%:*}"
+          frontend_digest=$(bash .github/scripts/ecr-image-digest.sh "$FRONTEND_IMAGE")
+
+          {
+            echo "backend_image_by_digest=${backend_repo}@${backend_digest}"
+            echo "backend_image_digest=${backend_digest}"
+            echo "frontend_image_by_digest=${frontend_repo}@${frontend_digest}"
+            echo "frontend_image_digest=${frontend_digest}"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Verify release image signatures
         run: |
-          bash .github/scripts/cosign-image-by-digest.sh verify "$BACKEND_IMAGE"
-          bash .github/scripts/cosign-image-by-digest.sh verify "$FRONTEND_IMAGE"
+          bash .github/scripts/cosign-image-by-digest.sh verify "${{ steps.release-images.outputs.backend_image_by_digest }}"
+          bash .github/scripts/cosign-image-by-digest.sh verify "${{ steps.release-images.outputs.frontend_image_by_digest }}"
 
       - name: Verify release image SBOM attestations
         run: |
-          bash .github/scripts/verify-ecr-image-sbom.sh verify "$BACKEND_IMAGE"
-          bash .github/scripts/verify-ecr-image-sbom.sh verify "$FRONTEND_IMAGE"
+          bash .github/scripts/verify-ecr-image-sbom.sh verify "${{ steps.release-images.outputs.backend_image_by_digest }}"
+          bash .github/scripts/verify-ecr-image-sbom.sh verify "${{ steps.release-images.outputs.frontend_image_by_digest }}"
 
       - name: Apply infrastructure changes
         uses: ./.github/actions/apply-infrastructure-changes
@@ -209,6 +229,7 @@ jobs:
             aws_region="${{ inputs.aws_region }}"
             backend_desired_count=${{ inputs.backend_desired_count }}
             backend_enable_auto_scaling=${{ inputs.backend_enable_auto_scaling }}
+            backend_image_digest="${{ steps.release-images.outputs.backend_image_digest }}"
             backend_image_tag="${{ inputs.release_version }}"
             backend_max_count=${{ inputs.backend_max_count }}
             backend_min_count=${{ inputs.backend_min_count }}
@@ -227,6 +248,7 @@ jobs:
             frontend_max_count=${{ inputs.frontend_max_count }}
             frontend_min_count=${{ inputs.frontend_min_count }}
             frontend_use_fargate_spot=${{ inputs.frontend_use_fargate_spot }}
+            frontend_image_digest="${{ steps.release-images.outputs.frontend_image_digest }}"
             frontend_image_tag="${{ inputs.release_version }}"
             project_name="nest"
             tasks_use_fargate_spot=${{ inputs.tasks_use_fargate_spot }}

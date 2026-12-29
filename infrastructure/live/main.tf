@@ -86,6 +86,7 @@ module "backend" {
   enable_auto_scaling             = var.backend_enable_auto_scaling
   environment                     = var.environment
   health_check_path               = "/status/"
+  image_digest                    = var.backend_image_digest
   image_tag                       = var.backend_image_tag
   kms_key_arn                     = module.kms.key_arn
   max_count                       = var.backend_max_count
@@ -156,6 +157,7 @@ module "frontend" {
   enable_auto_scaling             = var.frontend_enable_auto_scaling
   environment                     = var.environment
   health_check_path               = "/api/health"
+  image_digest                    = var.frontend_image_digest
   image_tag                       = var.frontend_image_tag
   kms_key_arn                     = module.kms.key_arn
   max_count                       = var.frontend_max_count
@@ -288,6 +290,7 @@ module "tasks" {
   environment                   = var.environment
   fixtures_bucket_name          = module.storage.fixtures_s3_bucket_name
   fixtures_read_only_policy_arn = module.storage.fixtures_read_only_policy_arn
+  image_digest                  = var.backend_image_digest
   image_tag                     = var.backend_image_tag
   kms_key_arn                   = module.kms.key_arn
   private_subnet_ids            = module.networking.private_subnet_ids

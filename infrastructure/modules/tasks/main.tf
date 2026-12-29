@@ -13,6 +13,7 @@ data "aws_caller_identity" "current" {}
 
 locals {
   create_snapshot_schedule_expression               = var.enable_cron_tasks ? "cron(0 06 ? * MON *)" : null
+  image_url                                         = var.image_digest != "" ? "${var.ecr_repository_url}@${var.image_digest}" : "${var.ecr_repository_url}:${var.image_tag}"
   mentorship_sync_modules_data_schedule_expression  = var.enable_cron_tasks ? "cron(30 06 * * ? *)" : null
   slack_sync_data_schedule_expression               = var.enable_cron_tasks ? "cron(0 */6 ? * MON-FRI *)" : null
   sync_data_schedule_expression                     = var.enable_cron_tasks ? "cron(17 05 * * ? *)" : null
@@ -260,7 +261,7 @@ module "owasp_create_snapshot_task" {
   ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
   environment                  = var.environment
   event_bridge_role_arn        = aws_iam_role.event_bridge_role.arn
-  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  image_url                    = local.image_url
   kms_key_arn                  = var.kms_key_arn
   memory                       = var.create_snapshot_task_memory
   private_subnet_ids           = var.private_subnet_ids
@@ -283,7 +284,7 @@ module "sync_data_task" {
   ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
   environment                  = var.environment
   event_bridge_role_arn        = aws_iam_role.event_bridge_role.arn
-  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  image_url                    = local.image_url
   kms_key_arn                  = var.kms_key_arn
   memory                       = var.sync_data_task_memory
   private_subnet_ids           = var.private_subnet_ids
@@ -315,7 +316,7 @@ module "slack_sync_data_task" {
   ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
   environment                  = var.environment
   event_bridge_role_arn        = aws_iam_role.event_bridge_role.arn
-  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  image_url                    = local.image_url
   kms_key_arn                  = var.kms_key_arn
   memory                       = var.slack_sync_data_task_memory
   private_subnet_ids           = var.private_subnet_ids
@@ -346,7 +347,7 @@ module "owasp_update_project_health_metrics_task" {
   ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
   environment                  = var.environment
   event_bridge_role_arn        = aws_iam_role.event_bridge_role.arn
-  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  image_url                    = local.image_url
   kms_key_arn                  = var.kms_key_arn
   memory                       = var.update_project_health_metrics_task_memory
   private_subnet_ids           = var.private_subnet_ids
@@ -369,7 +370,7 @@ module "owasp_update_project_health_scores_task" {
   ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
   environment                  = var.environment
   event_bridge_role_arn        = aws_iam_role.event_bridge_role.arn
-  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  image_url                    = local.image_url
   kms_key_arn                  = var.kms_key_arn
   memory                       = var.update_project_health_scores_task_memory
   private_subnet_ids           = var.private_subnet_ids
@@ -400,7 +401,7 @@ module "mentorship_sync_modules_data" {
   ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
   environment                  = var.environment
   event_bridge_role_arn        = aws_iam_role.event_bridge_role.arn
-  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  image_url                    = local.image_url
   kms_key_arn                  = var.kms_key_arn
   memory                       = var.mentorship_sync_modules_data_task_memory
   private_subnet_ids           = var.private_subnet_ids
@@ -422,7 +423,7 @@ module "migrate_task" {
   ecs_cluster_arn              = aws_ecs_cluster.main.arn
   ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
   environment                  = var.environment
-  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  image_url                    = local.image_url
   kms_key_arn                  = var.kms_key_arn
   memory                       = var.migrate_task_memory
   private_subnet_ids           = var.private_subnet_ids
@@ -464,7 +465,7 @@ module "load_data_task" {
   ecs_cluster_arn              = aws_ecs_cluster.main.arn
   ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
   environment                  = var.environment
-  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  image_url                    = local.image_url
   kms_key_arn                  = var.kms_key_arn
   memory                       = var.load_data_task_memory
   private_subnet_ids           = var.private_subnet_ids
@@ -486,7 +487,7 @@ module "index_data_task" {
   ecs_cluster_arn              = aws_ecs_cluster.main.arn
   ecs_tasks_execution_role_arn = aws_iam_role.ecs_tasks_execution_role.arn
   environment                  = var.environment
-  image_url                    = "${var.ecr_repository_url}:${var.image_tag}"
+  image_url                    = local.image_url
   kms_key_arn                  = var.kms_key_arn
   memory                       = var.index_data_task_memory
   private_subnet_ids           = var.private_subnet_ids
