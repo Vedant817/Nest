@@ -1,10 +1,12 @@
 import io
+import random
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from thefuzz import fuzz
 
 from apps.owasp.management.commands.owasp_update_leaders import Command
 
@@ -140,13 +142,13 @@ class TestOwaspUpdateLeaders:
 
         assert "No unmatched Chapter leaders found." in out.getvalue()
 
-    @patch(f"{COMMAND_PATH}.fuzz")
+    @patch(f"{COMMAND_PATH}.extractOne")
     @patch(f"{COMMAND_PATH}.EntityMember")
     @patch(f"{COMMAND_PATH}.ContentType")
     @patch(f"{COMMAND_PATH}.User")
     @patch(f"{COMMAND_PATH}.Chapter")
     def test_exact_match_is_preferred_over_fuzzy(
-        self, mock_chapter, mock_user, mock_ct, mock_em, mock_fuzz, mock_users_data
+        self, mock_chapter, mock_user, mock_ct, mock_em, mock_extract_one, mock_users_data
     ):
         mock_user.objects.values.return_value = mock_users_data
         mock_chapter.__name__ = "Chapter"
@@ -168,7 +170,7 @@ class TestOwaspUpdateLeaders:
         call_command("owasp_update_leaders", "chapter", stdout=out)
 
         # Verify exact match was used (fuzzy matching should not be called)
-        mock_fuzz.token_sort_ratio.assert_not_called()
+        mock_extract_one.assert_not_called()
 
         # Verify member was matched and saved
         mock_members[0].save.assert_called_once()
@@ -202,10 +204,12 @@ class TestOwaspUpdateLeaders:
             {"id": 3, "login": "wrong_login2", "name": "Wrong Name", "email": "email@match.com"},
         ]
 
-        match = cmd.find_best_user_match("Name Match", "other@email.com", users, 75)
+        user_index = cmd.build_user_index(users)
+
+        match = cmd.find_best_user_match("Name Match", "other@email.com", user_index, 75)
         assert match == users[1]
 
-        match = cmd.find_best_user_match("No Name Match", "email@match.com", users, 75)
+        match = cmd.find_best_user_match("No Name Match", "email@match.com", user_index, 75)
         assert match == users[2]
 
     def test_find_best_user_match_fuzzy_variations(self):
@@ -217,13 +221,15 @@ class TestOwaspUpdateLeaders:
             {"id": 3, "login": "wrong", "name": "Wrong", "email": "fuzzy@email.com"},
         ]
 
-        match = cmd.find_best_user_match("fuzzy_login", None, users, 75)
+        user_index = cmd.build_user_index(users)
+
+        match = cmd.find_best_user_match("fuzzy_login", None, user_index, 75)
         assert match == users[0]
 
-        match = cmd.find_best_user_match("Fuzzy Name Delta", None, users, 75)
+        match = cmd.find_best_user_match("Fuzzy Name Delta", None, user_index, 75)
         assert match == users[1]
 
-        match = cmd.find_best_user_match("Unrelated", "fuzzy_email@email.com", users, 75)
+        match = cmd.find_best_user_match("Unrelated", "fuzzy_email@email.com", user_index, 75)
         assert match == users[2]
 
     def test_find_best_user_match_priority(self):
@@ -235,10 +241,10 @@ class TestOwaspUpdateLeaders:
             {"id": 3, "login": "c", "name": "C", "email": "target"},
         ]
 
-        match = cmd.find_best_user_match("target", "target", users, 0)
+        match = cmd.find_best_user_match("target", "target", cmd.build_user_index(users), 0)
         assert match == users[0]
 
-        match = cmd.find_best_user_match("target", "target", users[1:], 0)
+        match = cmd.find_best_user_match("target", "target", cmd.build_user_index(users[1:]), 0)
         assert match == users[1]
 
     def test_handle_invalid_model_direct(self):
@@ -256,7 +262,9 @@ class TestOwaspUpdateLeaders:
         users = [
             {"id": 1, "login": "some_long_login", "name": None, "email": "no@email.com"},
         ]
-        match = cmd.find_best_user_match("some_long_login_x", None, users, 75)
+        match = cmd.find_best_user_match(
+            "some_long_login_x", None, cmd.build_user_index(users), 75
+        )
         assert match == users[0]
 
     def test_find_best_user_match_fuzzy_login_wins(self):
@@ -265,8 +273,105 @@ class TestOwaspUpdateLeaders:
         users = [
             {"id": 1, "login": "alice_smith", "name": "Different Person", "email": "x@x.com"},
         ]
-        match = cmd.find_best_user_match("alice_smith_x", None, users, 50)
+        match = cmd.find_best_user_match("alice_smith_x", None, cmd.build_user_index(users), 50)
         assert match == users[0]
+
+    def test_find_best_user_match_matches_brute_force(self):
+        """Test indexed matching returns the same results as the brute-force scan."""
+        cmd = TestOwaspUpdateLeaders._create_command()
+        rng = random.Random(42)  # noqa: S311
+        first_names = ["Ada", "Alan", "Barbara", "Donald", "Edsger", "Grace", "Linus", "Radia"]
+        last_names = ["Dijkstra", "Hopper", "Knuth", "Liskov", "Lovelace", "Torvalds", "Turing"]
+        users = []
+        for i in range(150):
+            first_name = rng.choice(first_names)
+            last_name = rng.choice(last_names)
+            users.append(
+                {
+                    "email": f"user{i}@example.com",
+                    "id": i,
+                    "login": f"{first_name.lower()}.{last_name.lower()}{i % 7}",
+                    "name": f"{first_name} {last_name}",
+                }
+            )
+        members = [
+            (
+                f"{rng.choice(first_names)} {rng.choice(last_names)}",
+                f"user{rng.randrange(150)}@example.com",
+            )
+            for _ in range(40)
+        ]
+        members += [(user["login"], user["email"]) for user in users[::25]]
+        members.append(("Nobody Here", "no@no.com"))
+
+        user_index = cmd.build_user_index(users)
+        for threshold in (75, 90):
+            for member_name, member_email in members:
+                assert cmd.find_best_user_match(
+                    member_name, member_email, user_index, threshold
+                ) == self._brute_force_match(member_name, member_email, users, threshold)
+
+    @staticmethod
+    def _brute_force_match(member_name, member_email, users_list, threshold):
+        """Replicate the original exhaustive matching algorithm."""
+        if not member_name:
+            return None
+
+        member_name_lower = member_name.lower()
+        member_email_lower = (member_email or "").lower()
+
+        exact_matches = []
+        for user in users_list:
+            user_login_lower = user["login"].lower()
+            user_name_lower = (user["name"] or "").lower()
+            user_email_lower = (user["email"] or "").lower()
+
+            if user_login_lower == member_name_lower:
+                exact_matches.append((user, 100, "login"))
+            elif user_name_lower and user_name_lower == member_name_lower:
+                exact_matches.append((user, 100, "name"))
+            elif (
+                member_email_lower and user_email_lower and user_email_lower == member_email_lower
+            ):
+                exact_matches.append((user, 100, "email"))
+
+        if exact_matches:
+            priority_order = {"login": 0, "name": 1, "email": 2}
+            exact_matches.sort(key=lambda x: priority_order.get(x[2], 3))
+            return exact_matches[0][0]
+
+        fuzzy_matches = []
+        for user in users_list:
+            user_login_lower = user["login"].lower()
+            user_name_lower = (user["name"] or "").lower()
+            user_email_lower = (user["email"] or "").lower()
+
+            login_score = fuzz.token_sort_ratio(member_name_lower, user_login_lower)
+            name_score = (
+                fuzz.token_sort_ratio(member_name_lower, user_name_lower) if user_name_lower else 0
+            )
+            email_score = (
+                fuzz.token_sort_ratio(member_email_lower, user_email_lower)
+                if member_email_lower and user_email_lower
+                else 0
+            )
+
+            best_score = max(login_score, name_score, email_score)
+            if best_score >= threshold:
+                if login_score == best_score:
+                    match_type = "login"
+                elif name_score == best_score:
+                    match_type = "name"
+                else:
+                    match_type = "email"
+                fuzzy_matches.append((user, best_score, match_type))
+
+        if fuzzy_matches:
+            priority_order = {"login": 0, "name": 1, "email": 2}
+            fuzzy_matches.sort(key=lambda x: (-x[1], priority_order.get(x[2], 3)))
+            return fuzzy_matches[0][0]
+
+        return None
 
     @staticmethod
     def _create_command():
