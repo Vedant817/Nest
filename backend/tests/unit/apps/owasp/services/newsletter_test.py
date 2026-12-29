@@ -675,8 +675,13 @@ class TestSendDigestEmail:
         mock_sub_cls.objects.select_for_update.assert_called_once_with(of=("self",))
         mock_sub_qs.prefetch_related.return_value.get.assert_called_once_with(id=1)
         mock_service.send.assert_called_once()
-        mock_email_log.mark_sent.assert_called_once_with(
+        mock_email_log.claim.assert_called_once_with(
             snapshot=mock_snapshot, snapshot_subscription=mock_sub
+        )
+        mock_email_log.mark_sent.assert_called_once_with(
+            snapshot=mock_snapshot,
+            snapshot_subscription=mock_sub,
+            email_log=mock_email_log.claim.return_value,
         )
 
     @patch("apps.owasp.services.newsletter.get_email_service")
@@ -707,6 +712,7 @@ class TestSendDigestEmail:
 
         mock_get_service.return_value.send.assert_not_called()
         mock_email_log.mark_sent.assert_not_called()
+        mock_email_log.claim.return_value.delete.assert_called_once_with()
 
     @patch("apps.owasp.services.newsletter.get_email_service")
     @patch("apps.owasp.services.newsletter.render_to_string")
@@ -742,6 +748,7 @@ class TestSendDigestEmail:
             snapshot=mock_snapshot,
             snapshot_subscription=mock_sub,
             error_message="Send failed",
+            email_log=mock_email_log.claim.return_value,
         )
 
     @patch("apps.owasp.services.newsletter.get_email_service")
@@ -779,6 +786,7 @@ class TestSendDigestEmail:
             snapshot=mock_snapshot,
             snapshot_subscription=mock_sub,
             error_message="Failed to send email.",
+            email_log=mock_email_log.claim.return_value,
         )
 
     @patch("apps.owasp.services.newsletter.SnapshotSubscription")

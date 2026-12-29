@@ -402,15 +402,16 @@ class SnapshotDigestService:
 
 
 @job("emails")
-@transaction.atomic
 def send_digest_email(snapshot_id: int, subscription_id: int, expected_frequency: str = ""):
     """Send a single snapshot digest email. Called by the RQ worker.
 
     This is the RQ job function enqueued by owasp_send_snapshot_emails.
     Performs an idempotency check before sending to handle retries safely.
-    The subscription row stays locked until the email log is saved, so
-    concurrent jobs for the same subscription run one after another and
-    a later job sees the SENT log instead of sending a duplicate email.
+    Delivery is claimed (PENDING EmailLog) inside a short transaction that
+    locks the subscription row and commits before any sending happens, so a
+    worker dying after SMTP acceptance but before finalizing cannot lead to
+    a duplicate email on retry: the surviving PENDING row blocks resends
+    (at-most-once delivery).
 
     Args:
         snapshot_id: The primary key of the Snapshot to send.
@@ -419,40 +420,43 @@ def send_digest_email(snapshot_id: int, subscription_id: int, expected_frequency
 
     """
     try:
-        snapshot = Snapshot.objects.get(id=snapshot_id)
-        subscription = (
-            SnapshotSubscription.objects.select_for_update(of=("self",))
-            .select_related("user")
-            .prefetch_related(
-                "projects",
-                "chapters",
-                "committees",
+        with transaction.atomic():
+            snapshot = Snapshot.objects.get(id=snapshot_id)
+            subscription = (
+                SnapshotSubscription.objects.select_for_update(of=("self",))
+                .select_related("user")
+                .prefetch_related(
+                    "projects",
+                    "chapters",
+                    "committees",
+                )
+                .get(id=subscription_id)
             )
-            .get(id=subscription_id)
-        )
+
+            if not subscription.is_active:
+                logger.info("Subscription %s is inactive, skipping.", subscription_id)
+                return
+
+            if expected_frequency and subscription.frequency != expected_frequency:
+                logger.info(
+                    "Subscription %s frequency changed from %s to %s, skipping.",
+                    subscription_id,
+                    expected_frequency,
+                    subscription.frequency,
+                )
+                return
+
+            if EmailLog.is_duplicate(snapshot=snapshot, snapshot_subscription=subscription):
+                logger.info("Email already sent for snapshot %s, skipping.", snapshot.key)
+                return
+
+            email_log = EmailLog.claim(snapshot=snapshot, snapshot_subscription=subscription)
     except (Snapshot.DoesNotExist, SnapshotSubscription.DoesNotExist):
         logger.warning(
             "send_digest_email: snapshot %s or subscription %s not found.",
             snapshot_id,
             subscription_id,
         )
-        return
-
-    if not subscription.is_active:
-        logger.info("Subscription %s is inactive, skipping.", subscription_id)
-        return
-
-    if expected_frequency and subscription.frequency != expected_frequency:
-        logger.info(
-            "Subscription %s frequency changed from %s to %s, skipping.",
-            subscription_id,
-            expected_frequency,
-            subscription.frequency,
-        )
-        return
-
-    if EmailLog.is_duplicate(snapshot=snapshot, snapshot_subscription=subscription):
-        logger.info("Email already sent for snapshot %s, skipping.", snapshot.key)
         return
 
     try:
@@ -473,6 +477,7 @@ def send_digest_email(snapshot_id: int, subscription_id: int, expected_frequency
             )
         )
         if not has_content:
+            email_log.delete()
             logger.info("No content for snapshot %s, skipping email.", snapshot.key)
             return
 
@@ -494,13 +499,16 @@ def send_digest_email(snapshot_id: int, subscription_id: int, expected_frequency
         )
 
         if is_sent:
-            EmailLog.mark_sent(snapshot=snapshot, snapshot_subscription=subscription)
+            EmailLog.mark_sent(
+                snapshot=snapshot, snapshot_subscription=subscription, email_log=email_log
+            )
             logger.info("Sent digest for snapshot %s.", snapshot.key)
         else:
             EmailLog.mark_failed(
                 snapshot=snapshot,
                 snapshot_subscription=subscription,
                 error_message="Failed to send email.",
+                email_log=email_log,
             )
 
     except (*EMAIL_SEND_ERRORS, TemplateDoesNotExist, TemplateSyntaxError) as exc:
@@ -509,4 +517,5 @@ def send_digest_email(snapshot_id: int, subscription_id: int, expected_frequency
             snapshot=snapshot,
             snapshot_subscription=subscription,
             error_message=str(exc),
+            email_log=email_log,
         )

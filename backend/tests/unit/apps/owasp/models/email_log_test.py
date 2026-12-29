@@ -34,6 +34,7 @@ class TestEmailLog:
 
     def test_status_choices(self):
         """Test status choices are correctly defined."""
+        assert EmailLog.Status.PENDING == "pending"
         assert EmailLog.Status.SENT == "sent"
         assert EmailLog.Status.FAILED == "failed"
 
@@ -54,7 +55,7 @@ class TestEmailLogIsDuplicate:
         mock_objects.filter.assert_called_once_with(
             snapshot=snapshot,
             snapshot_subscription=subscription,
-            status=EmailLog.Status.SENT,
+            status__in=[EmailLog.Status.PENDING, EmailLog.Status.SENT],
         )
 
     @patch("apps.owasp.models.email_log.EmailLog.objects")
@@ -81,8 +82,44 @@ class TestEmailLogIsDuplicate:
         mock_objects.filter.assert_called_once_with(
             snapshot=snapshot,
             snapshot_subscription=subscription,
-            status=EmailLog.Status.SENT,
+            status__in=[EmailLog.Status.PENDING, EmailLog.Status.SENT],
         )
+
+
+class TestEmailLogClaim:
+    """Test EmailLog.claim class method."""
+
+    @patch("apps.owasp.models.email_log.EmailLog.objects")
+    def test_claim_creates_pending_log(self, mock_objects):
+        """Test claiming a delivery creates a PENDING log row."""
+        snapshot = MagicMock(spec=Snapshot)
+        subscription = MagicMock(spec=SnapshotSubscription)
+        subscription.user = MagicMock()
+
+        EmailLog.claim(snapshot=snapshot, snapshot_subscription=subscription)
+
+        mock_objects.create.assert_called_once_with(
+            user=subscription.user,
+            snapshot=snapshot,
+            snapshot_subscription=subscription,
+            status=EmailLog.Status.PENDING,
+        )
+
+    @patch("apps.owasp.models.email_log.EmailLog.objects")
+    def test_mark_sent_finalizes_claimed_log(self, mock_objects):
+        """Test mark_sent updates the claimed row instead of creating a new one."""
+        snapshot = MagicMock(spec=Snapshot)
+        subscription = MagicMock(spec=SnapshotSubscription)
+        email_log = MagicMock(spec=EmailLog)
+
+        result = EmailLog.mark_sent(
+            snapshot=snapshot, snapshot_subscription=subscription, email_log=email_log
+        )
+
+        assert result is email_log
+        assert email_log.status == EmailLog.Status.SENT
+        email_log.save.assert_called_once_with(update_fields=["error_message", "status"])
+        mock_objects.create.assert_not_called()
 
 
 class TestEmailLogMarkSent:
@@ -160,7 +197,7 @@ class TestEmailLogMeta:
             c for c in constraints if c.name == "unique_email_per_subscription_snapshot"
         )
         assert set(constraint.fields) == {"snapshot_subscription", "snapshot"}
-        assert constraint.condition == models.Q(status="sent")
+        assert constraint.condition == models.Q(status__in=["pending", "sent"])
 
     def test_snapshot_subscription_on_delete_is_set_null(self):
         """Test snapshot_subscription ForeignKey uses SET_NULL."""

@@ -23,7 +23,7 @@ class EmailLog(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["snapshot_subscription", "snapshot"],
-                condition=models.Q(status="sent"),
+                condition=models.Q(status__in=["pending", "sent"]),
                 name="unique_email_per_subscription_snapshot",
             ),
         ]
@@ -34,6 +34,7 @@ class EmailLog(models.Model):
     class Status(models.TextChoices):
         """Email delivery status choices."""
 
+        PENDING = "pending", "Pending"
         SENT = "sent", "Sent"
         FAILED = "failed", "Failed"
 
@@ -67,7 +68,7 @@ class EmailLog(models.Model):
 
     @classmethod
     def is_duplicate(cls, *, snapshot, snapshot_subscription):
-        """Check if a digest email has already been sent.
+        """Check if a digest email has already been sent or claimed.
 
         Args:
             snapshot: The snapshot instance.
@@ -80,21 +81,51 @@ class EmailLog(models.Model):
         return cls.objects.filter(
             snapshot=snapshot,
             snapshot_subscription=snapshot_subscription,
-            status=cls.Status.SENT,
+            status__in=[cls.Status.PENDING, cls.Status.SENT],
         ).exists()
 
     @classmethod
-    def mark_sent(cls, *, snapshot, snapshot_subscription):
-        """Record a successfully sent email.
+    def claim(cls, *, snapshot, snapshot_subscription):
+        """Claim a digest delivery by creating a PENDING log row.
+
+        The claim must be committed before the email is sent: if the worker
+        dies after SMTP acceptance but before finalizing, the PENDING row
+        survives and blocks any duplicate resend (at-most-once delivery).
 
         Args:
             snapshot: The snapshot instance.
             snapshot_subscription: The snapshot subscription instance.
 
         Returns:
-            The created EmailLog instance.
+            The created pending EmailLog instance.
 
         """
+        return cls.objects.create(
+            user=snapshot_subscription.user,
+            snapshot=snapshot,
+            snapshot_subscription=snapshot_subscription,
+            status=cls.Status.PENDING,
+        )
+
+    @classmethod
+    def mark_sent(cls, *, snapshot, snapshot_subscription, email_log=None):
+        """Record a successfully sent email.
+
+        Args:
+            snapshot: The snapshot instance.
+            snapshot_subscription: The snapshot subscription instance.
+            email_log: The pending claim to finalize, when available.
+
+        Returns:
+            The finalized (or created) EmailLog instance.
+
+        """
+        if email_log is not None:
+            email_log.status = cls.Status.SENT
+            email_log.error_message = ""
+            email_log.save(update_fields=["error_message", "status"])
+            return email_log
+
         return cls.objects.create(
             user=snapshot_subscription.user,
             snapshot=snapshot,
@@ -103,18 +134,25 @@ class EmailLog(models.Model):
         )
 
     @classmethod
-    def mark_failed(cls, *, snapshot, snapshot_subscription, error_message=""):
+    def mark_failed(cls, *, snapshot, snapshot_subscription, error_message="", email_log=None):
         """Record a failed email delivery attempt.
 
         Args:
             snapshot: The snapshot instance.
             snapshot_subscription: The snapshot subscription instance.
             error_message: Description of the failure.
+            email_log: The pending claim to finalize, when available.
 
         Returns:
-            The created EmailLog instance.
+            The finalized (or created) EmailLog instance.
 
         """
+        if email_log is not None:
+            email_log.status = cls.Status.FAILED
+            email_log.error_message = error_message
+            email_log.save(update_fields=["error_message", "status"])
+            return email_log
+
         return cls.objects.create(
             user=snapshot_subscription.user,
             snapshot=snapshot,
