@@ -55,7 +55,9 @@ class FakeModuleNode:
         return _call_module_resolver(self, "mentors")
 
     def mock_mentees(self):
-        return _call_module_resolver(self, "mentees")
+        info = MagicMock()
+        info.context.request.user = MagicMock()
+        return _call_module_resolver(self, "mentees", info)
 
     def mock_issue_mentees(self, issue_id: GlobalID):
         return _call_module_resolver(self, "issue_mentees", issue_id=issue_id)
@@ -161,6 +163,15 @@ class TestModuleNodeResolvers:
                 id__in=["github_user_id_1", "github_user_id_2"]
             )
             mock_user_objects.filter.return_value.order_by.assert_called_once_with("login")
+
+    def test_module_node_mentees_hidden_without_module_role(self, mock_module_node):
+        """Test the mentees resolver hides mentees from non-participants."""
+        mock_module_node.has_mentor = MagicMock(return_value=False)
+        mock_module_node.has_mentee = MagicMock(return_value=False)
+        mock_module_node.program.has_admin = MagicMock(return_value=False)
+
+        assert mock_module_node.mock_mentees() == []
+        mock_module_node.menteemodule_set.select_related.assert_not_called()
 
     def test_module_node_issue_mentees(self, mock_module_node):
         """Test the issue_mentees resolver."""

@@ -97,6 +97,19 @@ class MentorshipQuery:
                 login=mentee_key
             )
 
+            user = info.context.request.user
+            if not (
+                module.program.has_admin(user)
+                or module.has_mentor(user)
+                or getattr(user, "github_user", None) == github_user
+            ):
+                logger.warning(
+                    "User is not authorized to view mentee %s in module %s",
+                    mentee_key,
+                    module_key,
+                )
+                return None
+
             mentee = Mentee.objects.only("id", "experience_level", "domains", "tags").get(
                 github_user=github_user
             )
@@ -150,6 +163,19 @@ class MentorshipQuery:
                 return []
 
             github_user = GithubUser.objects.only("id").get(login=mentee_key)
+
+            user = info.context.request.user
+            if not (
+                module.program.has_admin(user)
+                or module.has_mentor(user)
+                or getattr(user, "github_user", None) == github_user
+            ):
+                logger.warning(
+                    "User is not authorized to view issues for mentee %s in module %s",
+                    mentee_key,
+                    module_key,
+                )
+                return []
 
             mentee = Mentee.objects.only("id").get(github_user=github_user)
             is_enrolled = MenteeModule.objects.filter(mentee=mentee, module=module).exists()

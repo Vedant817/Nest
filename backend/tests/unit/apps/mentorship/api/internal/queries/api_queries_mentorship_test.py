@@ -258,6 +258,76 @@ class TestGetMenteeDetails:
         mock_mentee_module_filter.assert_called_once_with(mentee=mock_mentee, module=mock_module)
         mock_mentee_module_filter.return_value.exists.assert_called_once()
 
+    @patch("apps.mentorship.api.internal.queries.mentorship.Mentee.objects.only")
+    @patch("apps.mentorship.api.internal.queries.mentorship.GithubUser.objects.only")
+    @patch("apps.mentorship.api.internal.queries.mentorship.Module.objects.select_related")
+    def test_get_mentee_details_hidden_for_non_participant(
+        self,
+        mock_module_select_related: MagicMock,
+        mock_github_user_only: MagicMock,
+        mock_mentee_only: MagicMock,
+        mock_info: MagicMock,
+        api_mentorship_queries,
+    ) -> None:
+        """Test that published-program mentee details require a participant role or self."""
+        mock_module = build_mock_module()
+        mock_module.program.has_admin.return_value = False
+        mock_module.has_mentor.return_value = False
+        mock_module_select_related.return_value.only.return_value.get.return_value = mock_module
+        mock_github_user_only.return_value.get.return_value = MagicMock(
+            spec=GithubUser, login="test_mentee"
+        )
+
+        result = api_mentorship_queries.get_mentee_details(
+            info=mock_info,
+            program_key="program",
+            module_key="module",
+            mentee_key="test_mentee",
+        )
+
+        assert result is None
+        mock_mentee_only.assert_not_called()
+
+    @patch("apps.mentorship.api.internal.queries.mentorship.MenteeModule.objects.filter")
+    @patch("apps.mentorship.api.internal.queries.mentorship.Mentee.objects.only")
+    @patch("apps.mentorship.api.internal.queries.mentorship.GithubUser.objects.only")
+    @patch("apps.mentorship.api.internal.queries.mentorship.Module.objects.select_related")
+    def test_get_mentee_details_allowed_for_self(
+        self,
+        mock_module_select_related: MagicMock,
+        mock_github_user_only: MagicMock,
+        mock_mentee_only: MagicMock,
+        mock_mentee_module_filter: MagicMock,
+        mock_info: MagicMock,
+        api_mentorship_queries,
+    ) -> None:
+        """Test that a mentee can view their own details without an admin/mentor role."""
+        mock_module = build_mock_module()
+        mock_module.program.has_admin.return_value = False
+        mock_module.has_mentor.return_value = False
+        mock_module_select_related.return_value.only.return_value.get.return_value = mock_module
+
+        mock_github_user = MagicMock(
+            spec=GithubUser, login="test_mentee", name="Test Mentee", avatar_url="url", bio="bio"
+        )
+        mock_github_user_only.return_value.get.return_value = mock_github_user
+        mock_info.context.request.user.github_user = mock_github_user
+
+        mock_mentee_only.return_value.get.return_value = MagicMock(
+            spec=Mentee, id=2, experience_level="Mid", domains=["Web"], tags=["Python"]
+        )
+        mock_mentee_module_filter.return_value.exists.return_value = True
+
+        result = api_mentorship_queries.get_mentee_details(
+            info=mock_info,
+            program_key="program",
+            module_key="module",
+            mentee_key="test_mentee",
+        )
+
+        assert isinstance(result, MenteeNode)
+        assert result.login == "test_mentee"
+
     @patch("apps.mentorship.api.internal.queries.mentorship.GithubUser.objects.only")
     @patch("apps.mentorship.api.internal.queries.mentorship.Module.objects.select_related")
     def test_get_mentee_details_hidden_for_draft_program(
@@ -499,6 +569,36 @@ class TestGetMenteeModuleIssues:
         mock_mentee_module_filter.assert_called_once_with(mentee=mock_mentee, module=mock_module)
         mock_mentee_module_filter.return_value.exists.assert_called_once()
         mock_module.issues.filter.assert_called_once_with(assignees=mock_github_user)
+
+    @patch("apps.mentorship.api.internal.queries.mentorship.Mentee.objects.only")
+    @patch("apps.mentorship.api.internal.queries.mentorship.GithubUser.objects.only")
+    @patch("apps.mentorship.api.internal.queries.mentorship.Module.objects.select_related")
+    def test_get_mentee_module_issues_hidden_for_non_participant(
+        self,
+        mock_module_select_related: MagicMock,
+        mock_github_user_only: MagicMock,
+        mock_mentee_only: MagicMock,
+        mock_info: MagicMock,
+        api_mentorship_queries,
+    ) -> None:
+        """Test that published-program mentee issues require a participant role or self."""
+        mock_module = build_mock_module()
+        mock_module.program.has_admin.return_value = False
+        mock_module.has_mentor.return_value = False
+        mock_module_select_related.return_value.only.return_value.get.return_value = mock_module
+        mock_github_user_only.return_value.get.return_value = MagicMock(
+            spec=GithubUser, login="test_mentee"
+        )
+
+        result = api_mentorship_queries.get_mentee_module_issues(
+            info=mock_info,
+            program_key="program",
+            module_key="module",
+            mentee_key="test_mentee",
+        )
+
+        assert result == []
+        mock_mentee_only.assert_not_called()
 
     @patch("apps.mentorship.api.internal.queries.mentorship.GithubUser.objects.only")
     @patch("apps.mentorship.api.internal.queries.mentorship.Module.objects.select_related")

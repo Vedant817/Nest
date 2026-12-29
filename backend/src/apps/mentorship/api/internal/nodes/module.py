@@ -55,8 +55,15 @@ class ModuleNode:
         return self.mentors.order_by("github_user__login")
 
     @strawberry.field
-    def mentees(self) -> list[UserNode]:
+    def mentees(self, info: Info) -> list[UserNode]:
         """Get the list of mentees for this module."""
+        user = info.context.request.user
+        is_admin_or_mentor = self.program and (
+            self.program.has_admin(user) or self.has_mentor(user)
+        )
+        if not is_admin_or_mentor and not self.has_mentee(user):
+            return []
+
         mentee_users = (
             self.menteemodule_set.select_related("mentee__github_user")
             .filter(mentee__github_user__isnull=False)
