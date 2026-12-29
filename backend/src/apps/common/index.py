@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from functools import lru_cache
 from pathlib import Path
 
 from algoliasearch.http.exceptions import AlgoliaException
@@ -12,6 +11,7 @@ from algoliasearch.search.config import SearchConfig
 from algoliasearch_django import AlgoliaIndex
 from algoliasearch_django.decorators import register as algolia_register
 from django.conf import settings
+from django.core.cache import cache
 
 from apps.common.constants import NL
 
@@ -254,7 +254,6 @@ class IndexBase(AlgoliaIndex):
         return len(synonyms)
 
     @staticmethod
-    @lru_cache(maxsize=1024)
     def get_total_count(index_name: str, search_filters=None) -> int | None:
         """Get the total count of records in an index.
 
@@ -266,6 +265,10 @@ class IndexBase(AlgoliaIndex):
             int: The total count of records in the index.
 
         """
+        cache_key = f"algolia:total-count:{index_name}:{search_filters}"
+        if (cached := cache.get(cache_key)) is not None:
+            return cached
+
         client = IndexBase.get_client()
         try:
             search_params = {
@@ -275,13 +278,16 @@ class IndexBase(AlgoliaIndex):
             }
             if search_filters:
                 search_params["filters"] = search_filters
-            return client.search_single_index(
+            total_count = client.search_single_index(
                 index_name=f"{settings.ENVIRONMENT.lower()}_{index_name}",
                 search_params=search_params,
             ).nb_hits
         except AlgoliaException:
             logger.exception("Error retrieving index count for '%s'", index_name)
             return 0
+
+        cache.set(cache_key, total_count, timeout=300)
+        return total_count
 
     def get_queryset(self):
         """Get the queryset for the index.

@@ -1,5 +1,7 @@
 from unittest.mock import Mock, patch
 
+from django.core.cache import cache
+
 from apps.github.models.organization import Organization
 
 
@@ -63,7 +65,7 @@ class TestOrganizationModel:
     @patch("apps.github.models.organization.Organization.objects.values_list")
     def test_get_logins(self, mock_values_list):
         """Test get_logins static method."""
-        Organization.get_logins.cache_clear()
+        cache.clear()
         mock_values_list.return_value = ["org1", "org2", "org3"]
         logins = Organization.get_logins()
         assert logins == {"org1", "org2", "org3"}
@@ -97,9 +99,9 @@ class TestOrganizationModel:
 
     @patch("apps.github.models.organization.Organization.objects.values_list")
     def test_get_logins_with_cache_clear(self, mock_values_list):
-        """Test get_logins returns fresh results after cache_clear."""
+        """Test get_logins returns fresh results after cache clear."""
         mock_values_list.return_value = ["org1", "org2"]
-        Organization.get_logins.cache_clear()
+        cache.clear()
         first_result = Organization.get_logins()
         assert first_result == {"org1", "org2"}
 
@@ -108,7 +110,7 @@ class TestOrganizationModel:
         assert cached_result == {"org1", "org2"}
         assert mock_values_list.call_count == 1
 
-        Organization.get_logins.cache_clear()
+        cache.clear()
         fresh_result = Organization.get_logins()
         assert fresh_result == {"org1", "org2", "org3"}
         assert mock_values_list.call_count == 2

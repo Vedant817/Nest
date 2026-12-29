@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from functools import lru_cache
 from urllib.parse import urljoin
 
 import requests
@@ -17,12 +16,12 @@ from apps.common.constants import OWASP_NEWS_URL
 logger: logging.Logger = logging.getLogger(__name__)
 
 CACHE_TTL_SECONDS = 30 * 60  # 30 minutes
+GSOC_CACHE_KEY_PREFIX = "slack:gsoc_projects"
 NEWS_CACHE_KEY_PREFIX = "slack:news_data"
 STAFF_CACHE_KEY = "slack:staff_data"
 STAFF_YAML_URL = "https://raw.githubusercontent.com/OWASP/owasp.github.io/main/_data/staff.yml"
 
 
-@lru_cache
 def get_gsoc_projects(year: int) -> list:
     """Get GSoC projects.
 
@@ -33,9 +32,13 @@ def get_gsoc_projects(year: int) -> list:
         list: A list of GSoC projects with their attributes.
 
     """
+    cache_key = f"{GSOC_CACHE_KEY_PREFIX}:{year}"
+    if (cached := cache.get(cache_key)) is not None:
+        return cached
+
     from apps.owasp.index.search.project import get_projects  # noqa: PLC0415
 
-    return get_projects(
+    projects = get_projects(
         attributes=["idx_name", "idx_url"],
         query=f"gsoc{year}",
         searchable_attributes=[
@@ -45,6 +48,9 @@ def get_gsoc_projects(year: int) -> list:
             "idx_topics",
         ],
     )["hits"]
+
+    cache.set(cache_key, projects, timeout=CACHE_TTL_SECONDS)
+    return projects
 
 
 def get_news_data(limit: int = 10, timeout: float | None = 30) -> list[dict[str, str]]:

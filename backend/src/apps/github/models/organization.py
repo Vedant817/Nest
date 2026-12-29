@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from django.apps import apps
+from django.core.cache import cache
 from django.db import models
 
 from apps.common.models import BulkSaveModel, TimestampedModel
@@ -83,11 +83,16 @@ class Organization(
             if value is not None:
                 setattr(self, model_field, value)
 
-    @lru_cache
     @staticmethod
     def get_logins():
         """Retrieve all organization logins."""
-        return set(Organization.objects.values_list("login", flat=True))
+        cache_key = "github:organization:logins"
+        if (cached := cache.get(cache_key)) is not None:
+            return cached
+
+        logins = set(Organization.objects.values_list("login", flat=True))
+        cache.set(cache_key, logins, timeout=300)
+        return logins
 
     @staticmethod
     def bulk_save(organizations, fields=None) -> None:  # type: ignore[override]

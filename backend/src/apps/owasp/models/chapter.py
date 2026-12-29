@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
-
+from django.core.cache import cache
 from django.db import models
 
 from apps.common.geocoding import get_location_coordinates
@@ -172,14 +171,19 @@ class Chapter(
         return True
 
     @staticmethod
-    @lru_cache
     def active_chapters_count():
         """Return active chapters count."""
-        return Chapter.objects.filter(
+        cache_key = "owasp:chapter:active_count"
+        if (cached := cache.get(cache_key)) is not None:
+            return cached
+
+        count = Chapter.objects.filter(
             is_active=True,
             latitude__isnull=False,
             longitude__isnull=False,
         ).count()
+        cache.set(cache_key, count, timeout=300)
+        return count
 
     def from_github(self, repository) -> None:
         """Update instance based on GitHub repository data.

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import datetime as dt
-from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from django.contrib.postgres.indexes import GinIndex, OpClass
+from django.core.cache import cache
 from django.db import models
 from django.utils import timezone
 
@@ -636,13 +636,18 @@ class Project(
         super().save(*args, **kwargs)
 
     @staticmethod
-    @lru_cache
     def active_projects_count():
         """Return active projects count."""
-        return Project.objects.filter(
+        cache_key = "owasp:project:active_count"
+        if (cached := cache.get(cache_key)) is not None:
+            return cached
+
+        count = Project.objects.filter(
             has_active_repositories=True,
             is_active=True,
         ).count()
+        cache.set(cache_key, count, timeout=300)
+        return count
 
     @staticmethod
     def bulk_save(projects: list, fields: list | None = None) -> None:  # type: ignore[override]

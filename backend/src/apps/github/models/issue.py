@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
-
 from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models
 
@@ -204,7 +202,6 @@ class Issue(GenericIssueModel):
         BulkSaveModel.bulk_save(Issue, issues, fields=fields)
 
     @staticmethod
-    @lru_cache
     def open_issues_count():
         """Return open issues count."""
         return IndexBase.get_total_count("issues")

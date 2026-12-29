@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
-
+from django.core.cache import cache
 from django.db import models
 
 from apps.common.models import BulkSaveModel, TimestampedModel
@@ -100,12 +99,17 @@ class Committee(
         return queryset.filter(key__iexact=alternate).first()
 
     @staticmethod
-    @lru_cache
     def active_committees_count():
         """Return active committees count."""
-        return Committee.objects.filter(
+        cache_key = "owasp:committee:active_count"
+        if (cached := cache.get(cache_key)) is not None:
+            return cached
+
+        count = Committee.objects.filter(
             has_active_repositories=True,
         ).count()
+        cache.set(cache_key, count, timeout=300)
+        return count
 
     @staticmethod
     def bulk_save(committees, fields=None) -> None:  # type: ignore[override]

@@ -4,6 +4,7 @@ import pytest
 from algoliasearch.http.exceptions import AlgoliaException
 from algoliasearch_django import AlgoliaIndex
 from django.conf import settings
+from django.core.cache import cache
 from django.test import override_settings
 
 from apps.common.index import (
@@ -198,7 +199,7 @@ class TestIndexBase:
             mock_client.search_single_index.side_effect = AlgoliaException("API Error")
             mock_search_client.return_value = mock_client
 
-            IndexBase.get_total_count.cache_clear()
+            cache.clear()
 
             result = IndexBase.get_total_count(index_name)
 
@@ -216,7 +217,7 @@ class TestIndexBase:
         mock_response.nb_hits = TOTAL_COUNT
         self.mock_client.search_single_index.return_value = mock_response
 
-        IndexBase.get_total_count.cache_clear()
+        cache.clear()
         result1 = IndexBase.get_total_count("test_index")
         result2 = IndexBase.get_total_count("test_index")
 
@@ -229,7 +230,7 @@ class TestIndexBase:
         mock_response.nb_hits = 10
         self.mock_client.search_single_index.return_value = mock_response
 
-        IndexBase.get_total_count.cache_clear()
+        cache.clear()
         result = IndexBase.get_total_count("filtered_index", search_filters="is_active:true")
 
         assert result == 10
