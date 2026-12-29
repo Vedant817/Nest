@@ -24,8 +24,21 @@ const headers = [
     value: 'camera=(), fullscreen=(self), geolocation=(self), microphone=()',
   },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
 ]
+
+// Defense in depth alongside the ALB listener headers (which also set CSP,
+// HSTS, X-Content-Type-Options, and X-Frame-Options in deployed
+// environments): repeat HSTS at the app layer. CSP intentionally stays
+// ALB-owned because its per-environment S3 static host is interpolated
+// there; a second CSP here would intersect with it and could break assets.
+if (isProduction || isStaging) {
+  headers.push({
+    key: 'Strict-Transport-Security',
+    value: 'max-age=31536000; includeSubDomains; preload',
+  })
+}
 
 const nextConfig: NextConfig = {
   devIndicators: false,
