@@ -279,7 +279,7 @@ describe('UnsubscribePage', () => {
     await waitFor(() => {
       expect(mockRegisterBreadcrumb).toHaveBeenCalledWith({
         title: 'My Weekly Digest',
-        path: '/unsubscribe/test-token-123',
+        path: '/unsubscribe/[token]',
       })
     })
   })

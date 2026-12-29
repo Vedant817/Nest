@@ -63,7 +63,9 @@ const UnsubscribePage = () => {
 
   useEffect(() => {
     if (!subscriptionName || !token) return
-    return registerBreadcrumb({ title: subscriptionName, path: `/unsubscribe/${token}` })
+    // Never embed the bearer token in the breadcrumb path (it lands in the DOM
+    // and would be captured by analytics/replay tooling).
+    return registerBreadcrumb({ title: subscriptionName, path: '/unsubscribe/[token]' })
   }, [subscriptionName, token])
 
   const handleConfirm = useCallback(() => {
