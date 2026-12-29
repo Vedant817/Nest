@@ -1,14 +1,24 @@
 import DOMPurify from 'isomorphic-dompurify'
 import { Metadata } from 'next'
 import Script from 'next/script'
-import React from 'react'
+import React, { cache } from 'react'
 import { getApolloClient } from 'server/apolloClient'
-import {
-  GetOrganizationDataDocument,
-  GetOrganizationMetadataDocument,
-} from 'types/__generated__/organizationQueries.generated'
+import { GetOrganizationDataDocument } from 'types/__generated__/organizationQueries.generated'
 import { generateSeoMetadata } from 'utils/metaconfig'
 import PageLayout from 'components/PageLayout'
+
+// GetOrganizationDataDocument is a superset of the former metadata query
+// fields (id/description/login/name), so one cached query serves metadata,
+// structured data, and the breadcrumb title within a request.
+const getOrganizationData = cache(async (organizationKey: string) => {
+  const { data } = await (await getApolloClient()).query({
+    query: GetOrganizationDataDocument,
+    variables: {
+      login: organizationKey,
+    },
+  })
+  return data
+})
 
 export async function generateMetadata({
   params,
@@ -16,12 +26,7 @@ export async function generateMetadata({
   params: Promise<{ organizationKey: string }>
 }): Promise<Metadata | undefined> {
   const { organizationKey } = await params
-  const { data } = await (await getApolloClient()).query({
-    query: GetOrganizationMetadataDocument,
-    variables: {
-      login: organizationKey,
-    },
-  })
+  const data = await getOrganizationData(organizationKey)
   const organization = data?.organization
   const title = organization?.name ?? organization?.login ?? ''
 
@@ -37,12 +42,7 @@ export async function generateMetadata({
 async function generateOrganizationStructuredData(organizationKey: string) {
   // https://developers.google.com/search/docs/appearance/structured-data/organization#structured-data-type-definitions
 
-  const { data } = await (await getApolloClient()).query({
-    query: GetOrganizationDataDocument,
-    variables: {
-      login: organizationKey,
-    },
-  })
+  const data = await getOrganizationData(organizationKey)
 
   const organization = data?.organization
   if (!organization) return null
@@ -113,11 +113,8 @@ export default async function OrganizationDetailsLayout({
     ? DOMPurify.sanitize(JSON.stringify(structuredData, null, 2))
     : null
 
-  // Fetch organization name for breadcrumb
-  const { data } = await (await getApolloClient()).query({
-    query: GetOrganizationMetadataDocument,
-    variables: { login: organizationKey },
-  })
+  // Fetch organization name for breadcrumb (cached: shared with metadata/structured data)
+  const data = await getOrganizationData(organizationKey)
   const orgName = data?.organization?.name || data?.organization?.login || organizationKey
 
   return (
