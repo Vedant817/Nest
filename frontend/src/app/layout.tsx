@@ -14,7 +14,10 @@ import ScrollToTop from 'components/ScrollToTop'
 
 import 'app/globals.css'
 
-export const dynamic = 'force-dynamic'
+// No root-level `force-dynamic`: rendering mode is decided per route.
+// Routes that read cookies/headers (server layouts via Apollo, auth) or
+// search params opt into dynamic rendering via Next's automatic detection
+// or an explicit segment config in their own layout/page.
 
 const geistSans = Geist({
   subsets: ['latin'],
