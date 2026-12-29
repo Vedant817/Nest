@@ -128,12 +128,13 @@ class TestProjectModel:
         assert indexed["cheatsheetseries"] == [project]
 
     @patch("apps.owasp.models.project.Project.objects.get")
-    @patch("apps.github.utils.requests.get")
+    @patch("apps.github.utils.HTTP_SESSION.get")
     def test_update_data_project_does_not_exist(self, mock_requests_get, mock_get):
         """Test updating project data when the project doesn't exist."""
         mock_get.side_effect = Project.DoesNotExist
 
         mock_response = Mock()
+        mock_response.status_code = 200
         mock_response.text = """
         # Project Title
         Some project description

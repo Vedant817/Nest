@@ -74,14 +74,24 @@ class TestUtils:
         url = "https://example.com/file.txt"
         content = "Hello, World!"
         response = MagicMock()
+        response.status_code = 200
         response.text = content
-        mocker.patch("requests.get", return_value=response)
+        mocker.patch("requests.Session.get", return_value=response)
         result = get_repository_file_content(url)
         assert result == content
 
     def test_get_repository_file_content_exception(self, mocker):
         url = "https://example.com/file.txt"
-        mocker.patch("requests.get", side_effect=RequestException("Test exception"))
+        mocker.patch("requests.Session.get", side_effect=RequestException("Test exception"))
+        result = get_repository_file_content(url)
+        assert result == ""
+
+    def test_get_repository_file_content_non_2xx(self, mocker):
+        url = "https://example.com/missing.txt"
+        response = MagicMock()
+        response.status_code = 404
+        response.text = "404: Not Found"
+        mocker.patch("requests.Session.get", return_value=response)
         result = get_repository_file_content(url)
         assert result == ""
 

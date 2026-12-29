@@ -165,16 +165,20 @@ class RepositoryBasedEntityModel(models.Model):
 
     def from_github(self, field_mapping):
         """Update instance based on GitHub repository data."""
-        entity_metadata = self.get_metadata()
+        index_content = get_repository_file_content(self.index_md_url)
+        entity_metadata = self.get_metadata(index_content)
         for model_field, gh_field in field_mapping.items():
             value = entity_metadata.get(gh_field)
             if value:
                 setattr(self, model_field, value)
 
-        self.leaders_raw = self.get_leaders()
-        self.is_leaders_policy_compliant = len(self.leaders_raw) > 1
+        leaders_content = get_repository_file_content(self.leaders_md_url)
+        if leaders_content:
+            self.leaders_raw = self.get_leaders(leaders_content)
+            self.is_leaders_policy_compliant = len(self.leaders_raw) > 1
 
-        self.tags = self.parse_tags(entity_metadata.get("tags", None) or [])
+        if index_content:
+            self.tags = self.parse_tags(entity_metadata.get("tags", None) or [])
 
         return entity_metadata
 
@@ -183,8 +187,12 @@ class RepositoryBasedEntityModel(models.Model):
         if not prompt:
             return
 
+        content = get_repository_file_content(self.index_md_url)
+        if not content:
+            return
+
         open_ai = open_ai or OpenAi()
-        open_ai.set_input(get_repository_file_content(self.index_md_url))
+        open_ai.set_input(content)
         open_ai.set_max_tokens(max_tokens).set_prompt(prompt)
         self.summary = open_ai.complete() or ""
 
@@ -203,9 +211,16 @@ class RepositoryBasedEntityModel(models.Model):
 
         return sorted(found_keywords)
 
-    def get_leaders(self):
-        """Get leaders from leaders.md file on GitHub."""
-        content = get_repository_file_content(self.leaders_md_url)
+    def get_leaders(self, content=None):
+        """Get leaders from leaders.md file on GitHub.
+
+        Args:
+            content (str, optional): Pre-fetched leaders.md content. When not
+                provided, the file is fetched from GitHub.
+
+        """
+        if content is None:
+            content = get_repository_file_content(self.leaders_md_url)
         if not content:
             return []
 
@@ -233,9 +248,16 @@ class RepositoryBasedEntityModel(models.Model):
 
         return leaders
 
-    def get_leaders_emails(self):
-        """Get leaders emails from leaders.md file on GitHub."""
-        content = get_repository_file_content(self.leaders_md_url)
+    def get_leaders_emails(self, content=None):
+        """Get leaders emails from leaders.md file on GitHub.
+
+        Args:
+            content (str, optional): Pre-fetched leaders.md content. When not
+                provided, the file is fetched from GitHub.
+
+        """
+        if content is None:
+            content = get_repository_file_content(self.leaders_md_url)
         if not content:
             return {}
 
@@ -250,12 +272,21 @@ class RepositoryBasedEntityModel(models.Model):
                 leaders[name] = value if "@" in value else None
         return leaders
 
-    def get_metadata(self):
-        """Get entity metadata."""
+    def get_metadata(self, content=None):
+        """Get entity metadata.
+
+        Args:
+            content (str, optional): Pre-fetched index.md content. When not
+                provided, the file is fetched from GitHub.
+
+        """
+        if content is None:
+            content = get_repository_file_content(self.index_md_url)
+
         try:
             yaml_content = re.search(
                 r"^---\s*(.*?)\s*---",
-                get_repository_file_content(self.index_md_url),
+                content,
                 re.DOTALL,
             )
             return (

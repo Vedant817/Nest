@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+from http import HTTPStatus
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import requests
 from django.utils import timezone
 from github.GithubException import GithubException
+from requests.adapters import HTTPAdapter
 from requests.exceptions import RequestException
 
 from apps.github.constants import GITHUB_REPOSITORY_RE, OWASP_GITHUB_IO, OWASP_LOGIN
@@ -18,6 +20,11 @@ if TYPE_CHECKING:
     from github import Github
 
 logger: logging.Logger = logging.getLogger(__name__)
+
+# Shared session reuses connections across the many sequential file fetches
+# performed during syncs (each bare `requests.get` pays a fresh TCP+TLS handshake).
+HTTP_SESSION = requests.Session()
+HTTP_SESSION.mount("https://", HTTPAdapter(pool_connections=10, pool_maxsize=10))
 
 
 def check_owasp_site_repository(key: str) -> bool:
@@ -76,10 +83,16 @@ def get_repository_file_content(url: str, *, timeout: float | None = 30) -> str:
 
     """
     try:
-        return requests.get(url, timeout=timeout).text
+        response = HTTP_SESSION.get(url, timeout=timeout)
     except RequestException as e:
         logger.exception("Failed to fetch file", extra={"URL": url, "error": str(e)})
         return ""
+
+    if not HTTPStatus.OK <= response.status_code < HTTPStatus.MULTIPLE_CHOICES:
+        logger.warning("Failed to fetch file (status %s): %s", response.status_code, url)
+        return ""
+
+    return response.text
 
 
 def get_repository_path(url: str) -> str | None:

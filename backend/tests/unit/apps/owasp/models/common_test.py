@@ -545,6 +545,10 @@ Release Notes: https://github.com/OWASP/www-project-machine-learning-security-to
         }
 
         with (
+            patch(
+                "apps.owasp.models.common.get_repository_file_content",
+                return_value="content",
+            ),
             patch.object(model, "get_metadata", return_value=mock_metadata),
             patch.object(model, "get_leaders", return_value=["Leader1", "Leader2"]),
         ):
@@ -553,6 +557,61 @@ Release Notes: https://github.com/OWASP/www-project-machine-learning-security-to
         assert model.name == "Test Project"
         assert model.leaders_raw == ["Leader1", "Leader2"]
         assert model.is_leaders_policy_compliant
+
+    def test_from_github_preserves_tags_and_leaders_on_fetch_failure(self):
+        """Test from_github does not wipe tags/leaders when file fetches fail."""
+        model = EntityModel()
+        model.leaders_raw = ["Existing Leader"]
+        model.tags = ["existing-tag"]
+
+        repository = Repository()
+        repository.name = "www-project-example"
+        model.owasp_repository = repository
+
+        with (
+            patch(
+                "apps.owasp.models.common.get_repository_file_content",
+                return_value="",
+            ),
+            patch.object(
+                model,
+                "get_metadata",
+                return_value={"title": "Test Project", "tags": ["new-tag"]},
+            ),
+            patch.object(model, "get_leaders", return_value=["New Leader"]) as mock_get_leaders,
+        ):
+            model.from_github({"name": "title"})
+
+        mock_get_leaders.assert_not_called()
+        assert model.name == "Test Project"
+        assert model.leaders_raw == ["Existing Leader"]
+        assert model.tags == ["existing-tag"]
+
+    def test_generate_summary_skips_on_fetch_failure(self):
+        """Test generate_summary keeps the existing summary when the fetch fails."""
+        model = EntityModel()
+        model.summary = "Existing summary"
+
+        mock_open_ai = MagicMock()
+        with patch(
+            "apps.owasp.models.common.get_repository_file_content",
+            return_value="",
+        ):
+            model.generate_summary(prompt="Generate a summary", open_ai=mock_open_ai)
+
+        mock_open_ai.set_input.assert_not_called()
+        mock_open_ai.complete.assert_not_called()
+        assert model.summary == "Existing summary"
+
+    def test_get_leaders_uses_provided_content_without_fetching(self):
+        """Test get_leaders parses pre-fetched content without fetching."""
+        model = EntityModel()
+
+        with patch("apps.owasp.models.common.get_repository_file_content") as mock_fetch:
+            leaders = model.get_leaders("- [Leader1](https://example.com)")
+
+        mock_fetch.assert_not_called()
+        assert leaders == ["Leader1"]
 
     @pytest.mark.parametrize(
         ("url", "exclude_domains", "include_domains", "expected_result"),
