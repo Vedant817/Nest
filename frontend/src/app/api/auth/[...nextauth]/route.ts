@@ -1,3 +1,4 @@
+import { gql } from '@apollo/client'
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core'
 import NextAuth, { type AuthOptions } from 'next-auth'
 import GitHubProvider from 'next-auth/providers/github'
@@ -11,6 +12,14 @@ import {
 } from 'types/__generated__/mentorshipQueries.generated'
 import { ExtendedProfile, ExtendedSession } from 'types/auth'
 import { IS_GITHUB_AUTH_ENABLED, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET } from 'utils/env.server'
+
+const IS_OWASP_STAFF_QUERY = gql`
+  query IsOwaspStaff($login: String!) {
+    user(login: $login) {
+      isOwaspStaff
+    }
+  }
+`
 
 // Shared login-time role check: run the query and extract the boolean, wrapping
 // failures with a role-specific message so query options and error handling stay
@@ -95,7 +104,7 @@ const authOptions: AuthOptions = {
       return Boolean(account?.provider === 'github' && account.access_token)
     },
 
-    async jwt({ token, account, profile, trigger, session }) {
+    async jwt({ token, account, profile, trigger }) {
       if (account?.access_token) {
         token.accessToken = account.access_token
       }
@@ -161,9 +170,20 @@ const authOptions: AuthOptions = {
         }
       }
 
-      if (trigger === 'update' && session) {
-        const extSession = session as ExtendedSession
-        token.isOwaspStaff = extSession.user?.isOwaspStaff || false
+      if (trigger === 'update' && typeof token.login === 'string' && token.login) {
+        // Never trust role flags supplied by the client via session update():
+        // re-derive isOwaspStaff from the backend.
+        try {
+          const client = await apolloClient
+          const { data } = await client.query<{ user: { isOwaspStaff: boolean } | null }>({
+            query: IS_OWASP_STAFF_QUERY,
+            variables: { login: token.login },
+            fetchPolicy: 'no-cache',
+          })
+          token.isOwaspStaff = data?.user?.isOwaspStaff ?? false
+        } catch {
+          token.isOwaspStaff = false
+        }
       }
       return token
     },

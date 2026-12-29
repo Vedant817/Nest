@@ -249,4 +249,47 @@ describe('NextAuth route jwt callback', () => {
     expect(token.isChapterLeader).toBe(false)
     expect(mockQuery).not.toHaveBeenCalled()
   })
+
+  it('ignores a forged isOwaspStaff flag supplied via session update', async () => {
+    mockQuery.mockResolvedValue({ data: { user: { isOwaspStaff: false } } })
+
+    const token = await jwt({
+      token: {
+        login: 'testuser',
+        isAdmin: false,
+        isChapterLeader: false,
+        isLeader: false,
+        isMentee: false,
+        isMentor: false,
+        isOwaspStaff: false,
+      },
+      trigger: 'update',
+      session: { user: { isOwaspStaff: true } },
+    } as unknown as JwtParams)
+
+    expect(token.isOwaspStaff).toBe(false)
+    expect(mockQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ variables: { login: 'testuser' } })
+    )
+  })
+
+  it('sets isOwaspStaff from the backend on session update', async () => {
+    mockQuery.mockResolvedValue({ data: { user: { isOwaspStaff: true } } })
+
+    const token = await jwt({
+      token: {
+        login: 'testuser',
+        isAdmin: false,
+        isChapterLeader: false,
+        isLeader: false,
+        isMentee: false,
+        isMentor: false,
+        isOwaspStaff: false,
+      },
+      trigger: 'update',
+      session: { user: {} },
+    } as unknown as JwtParams)
+
+    expect(token.isOwaspStaff).toBe(true)
+  })
 })
