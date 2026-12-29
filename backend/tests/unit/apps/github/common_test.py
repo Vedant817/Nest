@@ -25,6 +25,7 @@ def mock_common_deps(mocker):
             "apps.github.common.check_owasp_site_repository", return_value=False
         ),
         "logger": mocker.patch("apps.github.common.logger"),
+        "transaction": mocker.patch("apps.github.common.transaction"),
     }
 
     mock_repository = mocks["Repository"].update_data.return_value
@@ -162,8 +163,63 @@ class TestSyncRepository:
         sync_repository(mock_gh_repository)
 
         mock_common_deps["logger"].exception.assert_called_once_with(
-            "Couldn't get GitHub issue label %s", issue_url_mock
+            "Couldn't get GitHub label %s", issue_url_mock
         )
+
+    def test_issue_relations_replaced_via_set(
+        self, mock_common_deps, mock_gh_repository, gh_item_factory
+    ):
+        """Tests that issue assignees/labels are collected and replaced via set()."""
+        gh_assignee1 = MagicMock(name="gh_assignee1")
+        gh_assignee2 = MagicMock(name="gh_assignee2")
+        gh_label = MagicMock(name="gh_label")
+        gh_issue = gh_item_factory(assignees=[gh_assignee1, gh_assignee2], labels=[gh_label])
+        mock_gh_repository.get_issues.return_value = [gh_issue]
+
+        local_assignee1 = MagicMock(name="local_assignee1")
+        local_assignee2 = MagicMock(name="local_assignee2")
+        local_users = {
+            id(gh_assignee1): local_assignee1,
+            id(gh_assignee2): local_assignee2,
+        }
+        mock_common_deps["User"].update_data.side_effect = lambda gh_user: local_users.get(
+            id(gh_user), MagicMock(name="local_user")
+        )
+        local_label = MagicMock(name="local_label")
+        mock_common_deps["Label"].update_data.return_value = local_label
+
+        sync_repository(mock_gh_repository)
+
+        mock_issue = mock_common_deps["Issue"].update_data.return_value
+        mock_issue.assignees.set.assert_called_once_with([local_assignee1, local_assignee2])
+        mock_issue.labels.set.assert_called_once_with([local_label])
+        mock_issue.assignees.clear.assert_not_called()
+        mock_issue.labels.clear.assert_not_called()
+
+    def test_issue_assignee_fetch_failure_preserves_existing_relations(
+        self, mock_common_deps, mock_gh_repository, gh_item_factory
+    ):
+        """Tests that a mid-sync fetch failure leaves existing M2M relations intact."""
+        gh_assignee = MagicMock(name="gh_assignee")
+        gh_issue = gh_item_factory(assignees=[gh_assignee], labels=[MagicMock()])
+        mock_gh_repository.get_issues.return_value = [gh_issue]
+
+        def _update_user(gh_user):
+            if gh_user is gh_assignee:
+                msg = "GitHub API unavailable"
+                raise RuntimeError(msg)
+            return MagicMock(name="local_user")
+
+        mock_common_deps["User"].update_data.side_effect = _update_user
+
+        with pytest.raises(RuntimeError, match="GitHub API unavailable"):
+            sync_repository(mock_gh_repository)
+
+        mock_issue = mock_common_deps["Issue"].update_data.return_value
+        mock_issue.assignees.clear.assert_not_called()
+        mock_issue.assignees.set.assert_not_called()
+        mock_issue.labels.clear.assert_not_called()
+        mock_issue.labels.set.assert_not_called()
 
     def test_contributor_sync_skips_if_user_update_fails(
         self, mock_common_deps, mock_gh_repository
@@ -296,7 +352,7 @@ class TestSyncRepository:
         sync_repository(mock_gh_repository)
 
         mock_common_deps["User"].update_data.assert_any_call(gh_assignee)
-        mock_pr_instance.assignees.add.assert_called_once_with(mock_user_instance)
+        mock_pr_instance.assignees.set.assert_called_once_with([mock_user_instance])
 
     def test_milestone_sync_stops_when_older_than_until(
         self, mock_common_deps, mock_gh_repository, mock_repo, gh_item_factory
@@ -349,7 +405,7 @@ class TestSyncRepository:
 
         sync_repository(mock_gh_repository)
 
-        mock_issue_instance.assignees.add.assert_called_once_with(valid_user)
+        mock_issue_instance.assignees.set.assert_called_once_with([valid_user])
 
     def test_pull_request_assignee_skipped_when_user_update_returns_none(
         self, mock_common_deps, mock_gh_repository, gh_item_factory
@@ -372,7 +428,7 @@ class TestSyncRepository:
 
         sync_repository(mock_gh_repository)
 
-        mock_pr_instance.assignees.add.assert_called_once_with(valid_user)
+        mock_pr_instance.assignees.set.assert_called_once_with([valid_user])
 
     def test_pull_request_label_sync_handles_unknownobjectexception(
         self, mock_common_deps, mock_gh_repository, gh_item_factory
@@ -388,7 +444,7 @@ class TestSyncRepository:
         sync_repository(mock_gh_repository)
 
         mock_common_deps["logger"].exception.assert_called_with(
-            "Couldn't get GitHub pull request label %s", pr_url_mock
+            "Couldn't get GitHub label %s", pr_url_mock
         )
 
     def test_release_sync_stops_at_existing_release(
@@ -450,12 +506,12 @@ class TestSyncRepository:
             repository=mock_repo,
         )
         mock_common_deps["logger"].exception.assert_any_call(
-            "Couldn't get GitHub milestone label %s",
+            "Couldn't get GitHub label %s",
             mock_common_deps["Milestone"].update_data.return_value.url,
         )
         mock_common_deps["Issue"].update_data.assert_called_once()
-        mock_common_deps["Issue"].update_data.return_value.assignees.add.assert_called_once_with(
-            mock_common_deps["User"].update_data.return_value
+        mock_common_deps["Issue"].update_data.return_value.assignees.set.assert_called_once_with(
+            [mock_common_deps["User"].update_data.return_value]
         )
         mock_common_deps["PullRequest"].update_data.assert_called_once()
         mock_common_deps["Milestone"].update_data.assert_any_call(
@@ -463,7 +519,7 @@ class TestSyncRepository:
             author=mock_common_deps["User"].update_data.return_value,
             repository=mock_repo,
         )
-        mock_common_deps["PullRequest"].update_data.return_value.labels.add.assert_called_once()
+        mock_common_deps["PullRequest"].update_data.return_value.labels.set.assert_called_once()
 
 
 class TestSyncIssueComments:

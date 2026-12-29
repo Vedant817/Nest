@@ -6,6 +6,7 @@ import logging
 from datetime import timedelta as td
 from typing import TYPE_CHECKING
 
+from django.db import transaction
 from django.utils import timezone
 from github.GithubException import UnknownObjectException
 
@@ -25,6 +26,41 @@ from apps.github.models.user import User
 from apps.github.utils import check_owasp_site_repository
 
 logger: logging.Logger = logging.getLogger(__name__)
+
+
+def _collect_assignees(gh_assignees) -> list:
+    """Collect local User instances for the given GitHub assignees.
+
+    Args:
+        gh_assignees: Iterable of GitHub user objects.
+
+    Returns:
+        list: Local User instances, skipping assignees that fail to resolve.
+
+    """
+    return [
+        assignee for gh_assignee in gh_assignees if (assignee := User.update_data(gh_assignee))
+    ]
+
+
+def _collect_labels(gh_labels, instance_url) -> list:
+    """Collect local Label instances for the given GitHub labels.
+
+    Args:
+        gh_labels: Iterable of GitHub label objects.
+        instance_url: URL of the owning issue/pull request/milestone, for logging.
+
+    Returns:
+        list: Local Label instances, skipping labels that fail to resolve.
+
+    """
+    labels = []
+    for gh_label in gh_labels:
+        try:
+            labels.append(Label.update_data(gh_label))
+        except UnknownObjectException:
+            logger.exception("Couldn't get GitHub label %s", instance_url)
+    return labels
 
 
 def sync_repository(
@@ -92,13 +128,11 @@ def sync_repository(
                 repository=repository,
             )
 
-            # Labels.
-            milestone.labels.clear()
-            for gh_milestone_label in gh_milestone.get_labels():
-                try:
-                    milestone.labels.add(Label.update_data(gh_milestone_label))
-                except UnknownObjectException:
-                    logger.exception("Couldn't get GitHub milestone label %s", milestone.url)
+            # Labels are collected first and replaced atomically, so a fetch
+            # failure cannot leave the milestone with wiped labels.
+            labels = _collect_labels(gh_milestone.get_labels(), milestone.url)
+            with transaction.atomic():
+                milestone.labels.set(labels)
 
         # GitHub repository issues.
         project_track_issues = repository.project.track_issues if repository.project else True
@@ -139,19 +173,13 @@ def sync_repository(
                     repository=repository,
                 )
 
-                # Assignees.
-                issue.assignees.clear()
-                for gh_issue_assignee in gh_issue.assignees:
-                    if issue_assignee := User.update_data(gh_issue_assignee):
-                        issue.assignees.add(issue_assignee)
-
-                # Labels.
-                issue.labels.clear()
-                for gh_issue_label in gh_issue.labels:
-                    try:
-                        issue.labels.add(Label.update_data(gh_issue_label))
-                    except UnknownObjectException:
-                        logger.exception("Couldn't get GitHub issue label %s", issue.url)
+                # Assignees and labels are collected first and replaced atomically,
+                # so a fetch failure cannot leave the issue with wiped relations.
+                assignees = _collect_assignees(gh_issue.assignees)
+                labels = _collect_labels(gh_issue.labels, issue.url)
+                with transaction.atomic():
+                    issue.assignees.set(assignees)
+                    issue.labels.set(labels)
         else:
             logger.info("Skipping issues sync for %s", repository.name)
 
@@ -187,19 +215,13 @@ def sync_repository(
                 repository=repository,
             )
 
-            # Assignees.
-            pull_request.assignees.clear()
-            for gh_pull_request_assignee in gh_pull_request.assignees:
-                if pull_request_assignee := User.update_data(gh_pull_request_assignee):
-                    pull_request.assignees.add(pull_request_assignee)
-
-            # Labels.
-            pull_request.labels.clear()
-            for gh_pull_request_label in gh_pull_request.labels:
-                try:
-                    pull_request.labels.add(Label.update_data(gh_pull_request_label))
-                except UnknownObjectException:
-                    logger.exception("Couldn't get GitHub pull request label %s", pull_request.url)
+            # Assignees and labels are collected first and replaced atomically,
+            # so a fetch failure cannot leave the pull request with wiped relations.
+            assignees = _collect_assignees(gh_pull_request.assignees)
+            labels = _collect_labels(gh_pull_request.labels, pull_request.url)
+            with transaction.atomic():
+                pull_request.assignees.set(assignees)
+                pull_request.labels.set(labels)
 
     # GitHub repository releases.
     releases = []
