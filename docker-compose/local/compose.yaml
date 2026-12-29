@@ -20,7 +20,7 @@ services:
     networks:
       - nest-network
     ports:
-      - 8000:8000
+      - 127.0.0.1:8000:8000
     volumes:
       - ../../backend:/home/owasp
       - backend-venv:/home/owasp/.venv
@@ -66,7 +66,7 @@ services:
     networks:
       - nest-network
     ports:
-      - 8001:8001
+      - 127.0.0.1:8001:8001
     volumes:
       - ../../backend:/home/owasp/backend:ro
       - ../../CODE_OF_CONDUCT.md:/home/owasp/CODE_OF_CONDUCT.md:ro
@@ -93,7 +93,7 @@ services:
     networks:
       - nest-network
     ports:
-      - 3000:3000
+      - 127.0.0.1:3000:3000
     volumes:
       - ../../frontend:/home/owasp
       - frontend-next:/home/owasp/.next

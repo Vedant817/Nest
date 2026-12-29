@@ -19,7 +19,7 @@ services:
     networks:
       - fuzz-nest-network
     ports:
-      - 9500:9500
+      - 127.0.0.1:9500:9500
     healthcheck:
       interval: 10s
       retries: 10
@@ -39,7 +39,7 @@ services:
       backend:
         condition: service_healthy
     environment:
-      PGPASSWORD: ${DJANGO_DB_PASSWORD:-nest_user_fuzz_password}
+      PGPASSWORD: ${DJANGO_DB_PASSWORD:?DJANGO_DB_PASSWORD is required (see backend/.env.fuzz-tests)}
       POSTGRES_USER: ${DJANGO_DB_USER:-nest_user_fuzz}
       POSTGRES_DB: ${DJANGO_DB_NAME:-nest_db_fuzz}
     volumes:
@@ -57,7 +57,7 @@ services:
     image: pgvector/pgvector:pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
     environment:
       POSTGRES_DB: ${DJANGO_DB_NAME:-nest_db_fuzz}
-      POSTGRES_PASSWORD: ${DJANGO_DB_PASSWORD:-nest_user_fuzz_password}
+      POSTGRES_PASSWORD: ${DJANGO_DB_PASSWORD:?DJANGO_DB_PASSWORD is required (see backend/.env.fuzz-tests)}
       POSTGRES_USER: ${DJANGO_DB_USER:-nest_user_fuzz}
     healthcheck:
       interval: 5s
@@ -69,7 +69,7 @@ services:
     volumes:
       - fuzz-db-data:/var/lib/postgresql/data
     ports:
-      - 5434:5432
+      - 127.0.0.1:5434:5432
 
   cache:
     command: >
@@ -79,7 +79,7 @@ services:
     container_name: fuzz-nest-cache
     image: redis:8.12.0-alpine3.23@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     environment:
-      REDIS_PASSWORD: ${DJANGO_REDIS_PASSWORD:-nest-fuzz-cache-password}
+      REDIS_PASSWORD: ${DJANGO_REDIS_PASSWORD:?DJANGO_REDIS_PASSWORD is required (see backend/.env.fuzz-tests)}
     healthcheck:
       interval: 5s
       retries: 5

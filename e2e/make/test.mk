@@ -6,7 +6,7 @@ test-e2e: ## Run e2e tests
 
 # Implementation targets.
 
-E2E_COMPOSE = docker compose --project-name nest-e2e -f docker-compose/e2e/compose.yaml
+E2E_COMPOSE = docker compose --project-name nest-e2e --env-file backend/.env.e2e-tests -f docker-compose/e2e/compose.yaml
 
 e2e-db-init: fetch-nest-dump
 	@docker container rm -f e2e-nest-db >/dev/null 2>&1 || true

@@ -74,6 +74,7 @@ backend-data-enrich:
 
 backend-data-fetch-nest-dump:
 	@args=(
+		'--env-file=backend/.env.e2e-tests'
 		'-f=docker-compose/e2e/compose.yaml'
 		run
 		'--no-deps'

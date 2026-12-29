@@ -12,7 +12,7 @@ test-backend-fuzz: ## Run REST API and GraphQL fuzz tests
 # Implementation targets.
 
 BACKEND_TEST_WORKERS := $(shell echo $$(( ($(shell getconf _NPROCESSORS_ONLN) + 1) / 2 )))
-FUZZ_COMPOSE = docker compose --project-name nest-fuzz -f docker-compose/fuzz/compose.yaml
+FUZZ_COMPOSE = docker compose --project-name nest-fuzz --env-file backend/.env.fuzz-tests -f docker-compose/fuzz/compose.yaml
 
 backend-test:
 	@$(MAKE) backend-test-unit
