@@ -95,6 +95,7 @@ describe('NextAuth route jwt callback', () => {
       token,
     } as Parameters<typeof sessionCallback>[0])
     expect(session.user).toMatchObject({ isAdmin: true })
+    expect(session).not.toHaveProperty('accessToken')
     expect(mockQuery).toHaveBeenCalledWith(
       expect.objectContaining({ variables: { login: 'testuser' }, fetchPolicy: 'no-cache' })
     )

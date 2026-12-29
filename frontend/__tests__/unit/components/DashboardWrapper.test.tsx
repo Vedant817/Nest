@@ -29,7 +29,6 @@ describe('<DashboardWrapper />', () => {
       image: 'https://example.com/image.jpg',
       isOwaspStaff: true,
     },
-    accessToken: 'test-token',
     expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   }
 

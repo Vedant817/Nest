@@ -169,8 +169,8 @@ const authOptions: AuthOptions = {
     },
 
     async session({ session, token }) {
-      ;(session as ExtendedSession).accessToken = token.accessToken as string
-
+      // The GitHub access token stays in the server-side JWT only; it must
+      // never be copied into the client-visible session object.
       if (session?.user) {
         const extSession = session as ExtendedSession
         extSession.user!.login = token.login as string

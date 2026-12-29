@@ -7,7 +7,8 @@ export type ExtendedProfile = {
 }
 
 export type ExtendedSession = Session & {
-  accessToken?: string
+  // Note: the GitHub access token is deliberately not exposed on the client
+  // session; it stays server-side in the JWT (see app/api/auth/sync-django).
   user?: Session['user'] & {
     email?: string
     expires?: string
