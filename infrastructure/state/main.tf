@@ -138,12 +138,26 @@ data "aws_iam_policy_document" "bootstrap" {
       "iam:TagRole",
       "iam:UntagPolicy",
       "iam:UntagRole",
-      "iam:UpdateAssumeRolePolicy",
       "iam:UpdateRole",
     ]
     resources = [
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project_name}-${each.key}-*-terraform",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.project_name}-${each.key}-terraform",
+    ]
+  }
+
+  # The bootstrap role must not modify itself or its own policy, even if the
+  # Allow statements above are widened later. Trust-policy changes to the
+  # terraform role are deliberately excluded from IAMManagement: the
+  # bootstrap stack is applied with no-op plans by CI, and trust changes
+  # require a manual/local apply by an administrator.
+  statement {
+    sid         = "DenyBootstrapSelfModification"
+    effect      = "Deny"
+    not_actions = ["iam:Get*", "iam:List*"]
+    resources = [
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project_name}-${each.key}-bootstrap",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.project_name}-${each.key}-bootstrap",
     ]
   }
 
