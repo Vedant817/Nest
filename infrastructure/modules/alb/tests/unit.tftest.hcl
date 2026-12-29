@@ -22,6 +22,12 @@ mock_provider "aws" {
       arn = "arn:aws:elasticloadbalancing:us-east-2:123456789012:targetgroup/nest-test-tg/0123456789abcdef"
     }
   }
+
+  mock_resource "aws_wafv2_web_acl" {
+    defaults = {
+      arn = "arn:aws:wafv2:us-east-2:123456789012:regional/webacl/nest-test-waf/0123456789abcdef"
+    }
+  }
 }
 
 variables {
@@ -473,5 +479,28 @@ run "test_alb_deletion_protection_disabled" {
   assert {
     condition     = aws_lb.main.enable_deletion_protection == false
     error_message = "ALB deletion protection must be disabled."
+  }
+}
+
+run "test_waf_web_acl_associated_with_alb" {
+  command = plan
+
+  assert {
+    condition     = aws_wafv2_web_acl_association.main.web_acl_arn == aws_wafv2_web_acl.main.arn
+    error_message = "WAF Web ACL must be associated with the ALB."
+  }
+
+  assert {
+    condition     = aws_wafv2_web_acl_association.main.resource_arn == aws_lb.main.arn
+    error_message = "WAF association must target the ALB."
+  }
+}
+
+run "test_waf_has_managed_rules_and_admin_rate_limit" {
+  command = plan
+
+  assert {
+    condition     = length(aws_wafv2_web_acl.main.rule) == 2
+    error_message = "WAF must have exactly two rules: managed common rules and admin rate limit."
   }
 }
