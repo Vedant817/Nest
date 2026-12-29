@@ -24,6 +24,12 @@ class Milestone(GenericIssueModel):
         indexes = [
             models.Index(fields=["-created_at"], name="github_milestone_created_at"),
             models.Index(fields=["-updated_at"], name="github_milestone_updated_at"),
+            models.Index(
+                fields=["repository", "-updated_at"], name="github_milestone_repo_updated"
+            ),
+            models.Index(
+                fields=["repository", "-created_at"], name="github_milestone_repo_created"
+            ),
         ]
 
     open_issues_count = models.PositiveIntegerField(default=0)

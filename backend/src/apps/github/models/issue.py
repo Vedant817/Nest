@@ -29,6 +29,12 @@ class Issue(GenericIssueModel):
         indexes = [
             models.Index(fields=["-created_at"]),
             models.Index(fields=["number"]),
+            models.Index(
+                fields=["repository", "-updated_at"], name="github_issue_repo_updated_idx"
+            ),
+            models.Index(
+                fields=["repository", "-created_at"], name="github_issue_repo_created_idx"
+            ),
         ]
         ordering = ("-updated_at", "-state")
         verbose_name_plural = "Issues"

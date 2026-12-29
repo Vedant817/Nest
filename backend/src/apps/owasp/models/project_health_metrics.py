@@ -24,6 +24,10 @@ class ProjectHealthMetrics(BulkSaveModel, TimestampedModel):
         db_table = "owasp_project_health_metrics"
         verbose_name_plural = "Project Health Metrics"
 
+        indexes = (
+            models.Index(fields=["project", "-nest_created_at"], name="owasp_health_project_idx"),
+        )
+
         constraints = (
             models.UniqueConstraint(
                 TruncDate("nest_created_at"),
