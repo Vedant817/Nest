@@ -197,6 +197,25 @@ class TestProjectNodeResolvers:
 
         assert result is None
 
+    def test_health_metrics_resolvers_use_prefetched_metrics(self):
+        """Test health resolvers use prefetched metrics without extra queries."""
+        older = MagicMock()
+        older.nest_created_at = 1
+        newer = MagicMock()
+        newer.nest_created_at = 2
+
+        mock_project = MagicMock()
+        mock_project._prefetched_objects_cache = {"health_metrics": [older, newer]}
+
+        latest_resolver = self._get_resolver("health_metrics_latest")
+        assert latest_resolver(None, mock_project) is newer
+
+        list_resolver = self._get_resolver("health_metrics_list")
+        assert list_resolver(None, mock_project, limit=1) == [newer]
+        assert list_resolver(None, mock_project, limit=10) == [older, newer]
+
+        mock_project.health_metrics.order_by.assert_not_called()
+
     def test_recent_milestones_with_invalid_limit(self):
         """Test recent_milestones returns empty list for invalid limit."""
         resolver = self._get_resolver("recent_milestones")

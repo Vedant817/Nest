@@ -24,7 +24,7 @@ class RepositoryIndexMixin:
             not self.is_archived
             and not self.is_empty
             and not self.is_template
-            and self.project_set.exists()
+            and self.project is not None
         )
 
     @property

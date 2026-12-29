@@ -2,6 +2,7 @@
 
 from functools import cached_property
 
+from django.core.cache import cache
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Coalesce, ExtractMonth, TruncDate
@@ -159,7 +160,14 @@ class ProjectHealthMetrics(BulkSaveModel, TimestampedModel):
     @cached_property
     def project_requirements(self) -> ProjectHealthRequirements | None:
         """Get the project health requirements for the project's level."""
-        return ProjectHealthRequirements.objects.filter(level=self.project.level).first()
+        cache_key = f"owasp:health_requirements:{self.project.level}"
+        if (cached := cache.get(cache_key)) is not None:
+            return cached
+
+        requirements = ProjectHealthRequirements.objects.filter(level=self.project.level).first()
+        if requirements is not None:
+            cache.set(cache_key, requirements, timeout=300)
+        return requirements
 
     @staticmethod
     def bulk_save(metrics: list, fields: list | None = None) -> None:  # type: ignore[override]

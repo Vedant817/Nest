@@ -156,31 +156,38 @@ class TestUserIndexMixin:
 
         rc_with_release = MagicMock()
         rc_with_release.contributions_count = 10
+        rc_with_release.repository_id = 1
         rc_with_release.repository.contributors_count = 5
         rc_with_release.repository.description = "Test repo"
         rc_with_release.repository.forks_count = 3
         rc_with_release.repository.key = "Test-Repo"
         rc_with_release.repository.name = "test-repo"
-        rc_with_release.repository.latest_release = MagicMock(summary="v1.0 release")
         rc_with_release.repository.license = "MIT"
         rc_with_release.repository.owner.login = "Test-Owner"
         rc_with_release.repository.stars_count = 50
 
         rc_without_release = MagicMock()
         rc_without_release.contributions_count = 5
+        rc_without_release.repository_id = 2
         rc_without_release.repository.contributors_count = 3
         rc_without_release.repository.description = "Another repo"
         rc_without_release.repository.forks_count = 1
         rc_without_release.repository.key = "Other-Repo"
         rc_without_release.repository.name = "other-repo"
-        rc_without_release.repository.latest_release = None
         rc_without_release.repository.license = "Apache-2.0"
         rc_without_release.repository.owner.login = "Other-Owner"
         rc_without_release.repository.stars_count = 10
 
-        with patch(
-            "apps.github.models.repository_contributor.RepositoryContributor.objects"
-        ) as mock_objects:
+        mock_release = MagicMock()
+        mock_release.repository_id = 1
+        mock_release.summary = "v1.0 release"
+
+        with (
+            patch(
+                "apps.github.models.repository_contributor.RepositoryContributor.objects"
+            ) as mock_objects,
+            patch("apps.github.models.release.Release.objects") as mock_release_objects,
+        ):
             mock_qs = mock_objects.filter.return_value
             mock_qs.exclude.return_value = mock_qs
             mock_qs.order_by.return_value = mock_qs
@@ -188,6 +195,8 @@ class TestUserIndexMixin:
                 rc_with_release,
                 rc_without_release,
             ]
+            distinct_qs = mock_release_objects.filter.return_value.order_by.return_value
+            distinct_qs.distinct.return_value = [mock_release]
 
             contributions = instance.idx_contributions
 

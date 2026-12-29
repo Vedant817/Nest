@@ -77,8 +77,7 @@ class TestRepositoryIndexMixin:
         repository_index_mixin_instance.is_archived = is_archived
         repository_index_mixin_instance.is_empty = is_empty
         repository_index_mixin_instance.is_template = is_template
-        repository_index_mixin_instance.project_set = lambda: None
-        repository_index_mixin_instance.project_set.exists = lambda: project_exists
+        repository_index_mixin_instance.project = object() if project_exists else None
         assert repository_index_mixin_instance.is_indexable == expected
 
     def test_idx_project_key(self, repository_index_mixin_instance, mocker):

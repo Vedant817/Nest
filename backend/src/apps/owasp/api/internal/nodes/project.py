@@ -24,6 +24,12 @@ RECENT_PULL_REQUESTS_LIMIT = 5
 MAX_LIMIT = 1000
 
 
+def _get_prefetched_health_metrics(root: Project) -> list | None:
+    """Return prefetched health metrics when the optimizer populated them."""
+    prefetched = getattr(root, "_prefetched_objects_cache", {}).get("health_metrics")
+    return prefetched if isinstance(prefetched, list) else None
+
+
 @strawberry_django.type(
     Project,
     fields=[
@@ -61,11 +67,18 @@ class ProjectNode(GenericEntityNode):
         if (normalized_limit := normalize_limit(limit, MAX_LIMIT)) is None:
             return []
 
+        if (prefetched := _get_prefetched_health_metrics(root)) is not None:
+            ordered = sorted(prefetched, key=lambda m: m.nest_created_at, reverse=True)
+            return list(reversed(ordered[:normalized_limit]))
+
         return list(reversed(root.health_metrics.order_by("-nest_created_at")[:normalized_limit]))
 
     @strawberry_django.field(prefetch_related=["health_metrics"])
     def health_metrics_latest(self, root: Project) -> ProjectHealthMetricsNode | None:
         """Resolve latest project health metrics."""
+        if (prefetched := _get_prefetched_health_metrics(root)) is not None:
+            return max(prefetched, key=lambda m: m.nest_created_at) if prefetched else None
+
         return root.health_metrics.order_by("-nest_created_at").first()
 
     @strawberry_django.field

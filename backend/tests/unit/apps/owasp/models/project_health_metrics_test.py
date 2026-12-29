@@ -295,10 +295,23 @@ class TestProjectHealthMetricsProperties:
         metrics = ProjectHealthMetrics()
         metrics.project = project
 
-        result = metrics.project_requirements
+        store = {}
+        mock_cache = MagicMock()
+        mock_cache.get.side_effect = store.get
+        mock_cache.set.side_effect = lambda key, value, **_kwargs: store.__setitem__(key, value)
 
-        mock_requirements_model.objects.filter.assert_called_once_with(level="FLAGSHIP")
-        assert result == mock_requirements
+        with patch("apps.owasp.models.project_health_metrics.cache", mock_cache):
+            result = metrics.project_requirements
+
+            mock_requirements_model.objects.filter.assert_called_once_with(level="FLAGSHIP")
+            assert result == mock_requirements
+
+            # A second instance for the same level is served from the shared cache.
+            other_metrics = ProjectHealthMetrics()
+            other_metrics.project = project
+
+            assert other_metrics.project_requirements == mock_requirements
+            mock_requirements_model.objects.filter.assert_called_once_with(level="FLAGSHIP")
 
 
 def _mock_monthly_queryset_chain(result: list) -> MagicMock:

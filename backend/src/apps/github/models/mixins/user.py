@@ -174,24 +174,11 @@ class UserIndexMixin:
                 forks, license, and latest release information).
 
         """
+        from apps.github.models.release import Release
         from apps.github.models.repository_contributor import RepositoryContributor
 
-        return [
-            {
-                "contributions_count": rc.contributions_count,
-                "repository_contributors_count": rc.repository.contributors_count,
-                "repository_description": rc.repository.description,
-                "repository_forks_count": rc.repository.forks_count,
-                "repository_key": rc.repository.key.lower(),
-                "repository_name": rc.repository.name,
-                "repository_latest_release": str(rc.repository.latest_release.summary)
-                if rc.repository.latest_release
-                else "",
-                "repository_license": rc.repository.license,
-                "repository_owner_key": rc.repository.owner.login.lower(),
-                "repository_stars_count": rc.repository.stars_count,
-            }
-            for rc in RepositoryContributor.objects.filter(
+        contributors = list(
+            RepositoryContributor.objects.filter(
                 user=self,
             )
             .exclude(
@@ -201,6 +188,38 @@ class UserIndexMixin:
             )
             .order_by("-contributions_count")
             .select_related("repository")[:TOP_REPOSITORY_CONTRIBUTORS_LIMIT]
+        )
+
+        # Resolve every repository's latest release in one query instead of
+        # a per-repository `latest_release` query inside the loop below.
+        latest_releases = {
+            release.repository_id: release
+            for release in Release.objects.filter(
+                is_draft=False,
+                is_pre_release=False,
+                published_at__isnull=False,
+                repository_id__in=[rc.repository_id for rc in contributors],
+            )
+            .order_by("repository_id", "-published_at")
+            .distinct("repository_id")
+        }
+
+        return [
+            {
+                "contributions_count": rc.contributions_count,
+                "repository_contributors_count": rc.repository.contributors_count,
+                "repository_description": rc.repository.description,
+                "repository_forks_count": rc.repository.forks_count,
+                "repository_key": rc.repository.key.lower(),
+                "repository_name": rc.repository.name,
+                "repository_latest_release": str(latest_release.summary)
+                if (latest_release := latest_releases.get(rc.repository_id))
+                else "",
+                "repository_license": rc.repository.license,
+                "repository_owner_key": rc.repository.owner.login.lower(),
+                "repository_stars_count": rc.repository.stars_count,
+            }
+            for rc in contributors
         ]
 
     @property

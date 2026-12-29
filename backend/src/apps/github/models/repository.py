@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from base64 import b64decode
+from functools import cached_property
 
 import yaml
 from django.db import models
@@ -159,9 +160,9 @@ class Repository(NodeModel, RepositoryIndexMixin, TimestampedModel):
         """Return repository path."""
         return f"{self.owner.login}/{self.name}"
 
-    @property
+    @cached_property
     def project(self):
-        """Return project."""
+        """Return project (cached per instance: indexing touches it repeatedly)."""
         return self.project_set.first()
 
     @property
