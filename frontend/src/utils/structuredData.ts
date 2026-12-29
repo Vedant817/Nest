@@ -76,3 +76,19 @@ export function generateProfilePageStructuredData(
     },
   }
 }
+
+/**
+ * Serialize data for embedding in a `<script type="application/ld+json">` tag.
+ *
+ * HTML-sanitizing JSON (e.g. DOMPurify.sanitize) corrupts valid JSON-LD
+ * whenever values contain `<`, `>`, or `&`. Escaping those characters as
+ * unicode sequences keeps the JSON valid (parsers decode them back) while
+ * making a literal `</script>` breakout impossible.
+ */
+export const stringifyJsonLd = (data: unknown): string =>
+  JSON.stringify(data, null, 2)
+    .replaceAll('<', '\\u003c')
+    .replaceAll('>', '\\u003e')
+    .replaceAll('&', '\\u0026')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029')

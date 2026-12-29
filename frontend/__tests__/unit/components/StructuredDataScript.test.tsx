@@ -1,15 +1,8 @@
 import { render } from '@testing-library/react'
-import DOMPurify from 'isomorphic-dompurify'
 import { ProfilePageStructuredData } from 'types/profilePageStructuredData'
 import StructuredDataScript from 'components/StructuredDataScript'
 
-jest.mock('isomorphic-dompurify', () => ({
-  sanitize: jest.fn((input: string) => input),
-}))
-
 describe('<StructuredDataScript />', () => {
-  const mockDOMPurify = DOMPurify.sanitize as jest.MockedFunction<typeof DOMPurify.sanitize>
-
   const mockBasicData: ProfilePageStructuredData = {
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
@@ -21,11 +14,6 @@ describe('<StructuredDataScript />', () => {
     },
   }
 
-  beforeEach(() => {
-    jest.clearAllMocks()
-    mockDOMPurify.mockImplementation((input: string) => input)
-  })
-
   it('renders script tag with correct id and type attributes', () => {
     const { container } = render(<StructuredDataScript data={mockBasicData} />)
     const script = container.querySelector('script')
@@ -35,23 +23,52 @@ describe('<StructuredDataScript />', () => {
     expect(script).toHaveAttribute('type', 'application/ld+json')
   })
 
-  it('calls DOMPurify.sanitize with stringified JSON data', () => {
-    render(<StructuredDataScript data={mockBasicData} />)
-
-    expect(mockDOMPurify).toHaveBeenCalledTimes(1)
-    const callArg = mockDOMPurify.mock.calls[0][0] as string
-    expect(typeof callArg).toBe('string')
-    expect(callArg).toContain(mockBasicData['@context'])
-    expect(callArg).toContain(mockBasicData.mainEntity.name)
-  })
-
-  it('renders sanitized content in script tag', () => {
-    mockDOMPurify.mockReturnValue('<sanitized-json>')
-
+  it('renders indented JSON that parses back to the original data', () => {
     const { container } = render(<StructuredDataScript data={mockBasicData} />)
     const script = container.querySelector('script')
 
-    expect(script?.innerHTML).toBe('<sanitized-json>')
+    expect(script?.textContent).toContain('\n')
+    expect(script?.textContent).toMatch(/\s{2}"/)
+    expect(JSON.parse(script?.textContent ?? '')).toEqual(mockBasicData)
+  })
+
+  it('escapes HTML-significant characters instead of corrupting the JSON', () => {
+    const dataWithSpecialChars: ProfilePageStructuredData = {
+      '@context': 'https://schema.org',
+      '@type': 'ProfilePage',
+      mainEntity: {
+        '@type': 'Person',
+        name: "John O'Reilly",
+        description: 'Test & Developer "with quotes" <tags>',
+      },
+    }
+
+    const { container } = render(<StructuredDataScript data={dataWithSpecialChars} />)
+    const script = container.querySelector('script')
+    const raw = script?.textContent ?? ''
+
+    expect(raw).toContain('\\u0026')
+    expect(raw).toContain('\\u003c')
+    expect(raw).not.toContain('<tags>')
+    expect(JSON.parse(raw)).toEqual(dataWithSpecialChars)
+  })
+
+  it('neutralizes script-breakout payloads in values', () => {
+    const maliciousData: ProfilePageStructuredData = {
+      '@context': 'https://schema.org',
+      '@type': 'ProfilePage',
+      mainEntity: {
+        '@type': 'Person',
+        name: 'John</script><script>alert("xss")</script>',
+      },
+    }
+
+    const { container } = render(<StructuredDataScript data={maliciousData} />)
+    const scripts = container.querySelectorAll('script')
+
+    expect(scripts).toHaveLength(1)
+    expect(scripts[0].textContent).not.toContain('</script><script>')
+    expect(JSON.parse(scripts[0].textContent ?? '')).toEqual(maliciousData)
   })
 
   it('handles complex data with all optional properties', () => {
@@ -90,66 +107,16 @@ describe('<StructuredDataScript />', () => {
     const { container } = render(<StructuredDataScript data={complexData} />)
     const script = container.querySelector('script')
 
-    expect(script?.innerHTML).toContain('Jane Doe')
-    expect(script?.innerHTML).toContain('JavaScript')
-    expect(mockDOMPurify).toHaveBeenCalled()
-  })
-
-  it('produces valid JSON in the call to sanitize', () => {
-    render(<StructuredDataScript data={mockBasicData} />)
-
-    const callArg = mockDOMPurify.mock.calls[0][0] as string
-    expect(() => JSON.parse(callArg)).not.toThrow()
-
-    const parsed = JSON.parse(callArg)
-    expect(parsed['@context']).toBe(mockBasicData['@context'])
-    expect(parsed.mainEntity.name).toBe(mockBasicData.mainEntity.name)
-  })
-
-  it('sanitizes malicious XSS content', () => {
-    mockDOMPurify.mockImplementation((input: string) =>
-      input.replaceAll(/<script[^>]*>.*?<\/script>/gi, '')
-    )
-
-    const maliciousData: ProfilePageStructuredData = {
-      '@context': 'https://schema.org',
-      '@type': 'ProfilePage',
-      mainEntity: {
-        '@type': 'Person',
-        name: 'John<script>alert("xss")</script>',
-      },
-    }
-
-    render(<StructuredDataScript data={maliciousData} />)
-
-    expect(mockDOMPurify).toHaveBeenCalled()
-    const callArg = mockDOMPurify.mock.calls[0][0]
-    expect(callArg).toContain('John')
-  })
-
-  it('handles special characters in data', () => {
-    const dataWithSpecialChars: ProfilePageStructuredData = {
-      '@context': 'https://schema.org',
-      '@type': 'ProfilePage',
-      mainEntity: {
-        '@type': 'Person',
-        name: "John O'Reilly",
-        description: 'Test & Developer "with quotes"',
-      },
-    }
-
-    const { container } = render(<StructuredDataScript data={dataWithSpecialChars} />)
-    const script = container.querySelector('script')
-
-    expect(script?.innerHTML).toContain("O'Reilly")
-    expect(script?.innerHTML).toContain('&')
+    expect(script?.textContent).toContain('Jane Doe')
+    expect(script?.textContent).toContain('JavaScript')
+    expect(JSON.parse(script?.textContent ?? '')).toEqual(complexData)
   })
 
   it('updates script content when data prop changes', () => {
     const { rerender, container } = render(<StructuredDataScript data={mockBasicData} />)
 
     let script = container.querySelector('script')
-    expect(script?.innerHTML).toContain('John Doe')
+    expect(script?.textContent).toContain('John Doe')
 
     const newData: ProfilePageStructuredData = {
       '@context': 'https://schema.org',
@@ -163,15 +130,7 @@ describe('<StructuredDataScript />', () => {
     rerender(<StructuredDataScript data={newData} />)
 
     script = container.querySelector('script')
-    expect(script?.innerHTML).toContain('Jane Smith')
-  })
-
-  it('formats JSON with proper indentation', () => {
-    render(<StructuredDataScript data={mockBasicData} />)
-
-    const callArg = mockDOMPurify.mock.calls[0][0] as string
-    expect(callArg).toContain('\n')
-    expect(callArg).toMatch(/\s{2}"/) // Check for 2-space indentation
+    expect(script?.textContent).toContain('Jane Smith')
   })
 
   it('does not modify original data object', () => {

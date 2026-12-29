@@ -1,4 +1,3 @@
-import DOMPurify from 'isomorphic-dompurify'
 import { Metadata } from 'next'
 import Script from 'next/script'
 import React from 'react'
@@ -8,6 +7,7 @@ import {
   GetOrganizationMetadataDocument,
 } from 'types/__generated__/organizationQueries.generated'
 import { generateSeoMetadata } from 'utils/metaconfig'
+import { stringifyJsonLd } from 'utils/structuredData'
 import PageLayout from 'components/PageLayout'
 
 export async function generateMetadata({
@@ -109,9 +109,7 @@ export default async function OrganizationDetailsLayout({
   }
   const structuredData = await generateOrganizationStructuredData(organizationKey)
 
-  const jsonLdString = structuredData
-    ? DOMPurify.sanitize(JSON.stringify(structuredData, null, 2))
-    : null
+  const jsonLdString = structuredData ? stringifyJsonLd(structuredData) : null
 
   // Fetch organization name for breadcrumb
   const { data } = await apolloClient.query({

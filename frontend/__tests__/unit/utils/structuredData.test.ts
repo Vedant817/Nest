@@ -1,5 +1,5 @@
 import type { User } from 'types/user'
-import { generateProfilePageStructuredData } from 'utils/structuredData'
+import { generateProfilePageStructuredData, stringifyJsonLd } from 'utils/structuredData'
 
 describe('generateProfilePageStructuredData', () => {
   const mockUser: User = {
@@ -137,5 +137,27 @@ describe('generateProfilePageStructuredData', () => {
     const result = generateProfilePageStructuredData(userWithoutName)
 
     expect(result.mainEntity.name).toBe('testuser')
+  })
+})
+
+describe('stringifyJsonLd', () => {
+  it('escapes HTML-significant characters as unicode sequences', () => {
+    const serialized = stringifyJsonLd({ bio: 'a < b & c > d </script>' })
+
+    expect(serialized).not.toContain('<')
+    expect(serialized).not.toContain('</script>')
+    expect(serialized).toContain('\\u003c')
+    expect(serialized).toContain('\\u0026')
+    expect(serialized).toContain('\\u003e')
+  })
+
+  it('round-trips through JSON.parse unchanged', () => {
+    const data = { bio: 'x < y & y > z', nested: { lines: 'a b c' } }
+
+    expect(JSON.parse(stringifyJsonLd(data))).toEqual(data)
+  })
+
+  it('indents with two spaces', () => {
+    expect(stringifyJsonLd({ a: 1 })).toContain('\n  "a": 1')
   })
 })

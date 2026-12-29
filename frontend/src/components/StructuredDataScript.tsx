@@ -1,13 +1,13 @@
-import DOMPurify from 'isomorphic-dompurify'
 import React from 'react'
 import { ProfilePageStructuredData } from 'types/profilePageStructuredData'
+import { stringifyJsonLd } from 'utils/structuredData'
 
 interface StructuredDataScriptProps {
   data: ProfilePageStructuredData
 }
 
 const StructuredDataScript: React.FC<StructuredDataScriptProps> = ({ data }) => {
-  const cleanData = DOMPurify.sanitize(JSON.stringify(data, null, 2))
+  const cleanData = stringifyJsonLd(data)
   return (
     <script
       id="profile-structured-data"
