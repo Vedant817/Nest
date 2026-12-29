@@ -40,7 +40,7 @@ class Command(BaseCommand):
 
         is_force_update = any((force_update_hint, force_update_summary))
         open_issues = (
-            Issue.open_issues if is_force_update else Issue.open_issues.without_summary
+            Issue.open_issues if is_force_update else Issue.open_issues.without_summary_or_hint
         ).order_by("-created_at")
         open_issues_count = open_issues.count()
 

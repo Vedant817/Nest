@@ -187,17 +187,6 @@ class Issue(GenericIssueModel):
         open_ai.set_max_tokens(max_tokens).set_prompt(prompt)
         self.summary = open_ai.complete() or ""
 
-    def save(self, *args, **kwargs) -> None:
-        """Save issue."""
-        if self.is_open:
-            if not self.hint:
-                self.generate_hint()
-
-            if not self.summary:
-                self.generate_summary()
-
-        super().save(*args, **kwargs)
-
     @staticmethod
     def bulk_save(issues, fields=None) -> None:  # type: ignore[override]
         """Bulk save issues."""

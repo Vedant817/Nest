@@ -46,3 +46,8 @@ class OpenIssueManager(models.Manager):
     def without_summary(self) -> models.QuerySet:
         """Return issues without summary."""
         return self.get_queryset().filter(summary="")
+
+    @property
+    def without_summary_or_hint(self) -> models.QuerySet:
+        """Return issues missing a summary or a hint."""
+        return self.get_queryset().filter(Q(hint="") | Q(summary=""))

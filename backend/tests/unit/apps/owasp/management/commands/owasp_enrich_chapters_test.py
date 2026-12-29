@@ -41,7 +41,7 @@ class TestOwaspEnrichChapters:
         mock_active_chapters.__getitem__.side_effect = lambda idx: (
             chapters_list[idx.start : idx.stop] if isinstance(idx, slice) else chapters_list[idx]
         )
-        mock_active_chapters.without_geo_data.order_by.return_value = mock_active_chapters
+        mock_active_chapters.filter.return_value.order_by.return_value = mock_active_chapters
         return mock_active_chapters
 
     @pytest.mark.parametrize(

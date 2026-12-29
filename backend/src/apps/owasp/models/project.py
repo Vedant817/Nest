@@ -12,7 +12,6 @@ from django.utils import timezone
 
 from apps.common.models import BulkSaveModel, TimestampedModel
 from apps.common.utils import get_absolute_url
-from apps.core.models.prompt import Prompt
 from apps.github.models.issue import Issue
 from apps.github.models.milestone import Milestone
 from apps.github.models.pull_request import PullRequest
@@ -627,13 +626,6 @@ class Project(
     def get_absolute_url(self):
         """Get absolute URL for project."""
         return f"/projects/{self.nest_key}"
-
-    def save(self, *args, **kwargs) -> None:
-        """Save the project instance."""
-        if self.is_active and not self.summary and (prompt := Prompt.get_owasp_project_summary()):
-            self.generate_summary(prompt=prompt)
-
-        super().save(*args, **kwargs)
 
     @staticmethod
     @lru_cache

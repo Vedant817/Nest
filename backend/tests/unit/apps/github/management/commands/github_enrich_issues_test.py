@@ -97,8 +97,8 @@ class TestGithubEnrichIssues:
         if is_force_update:
             mock_open_issues.order_by.return_value = mock_ordered_queryset
         else:
-            mock_open_issues.without_summary = mock_open_issues
-            mock_open_issues.without_summary.order_by.return_value = mock_ordered_queryset
+            mock_open_issues.without_summary_or_hint = mock_open_issues
+            mock_open_issues.without_summary_or_hint.order_by.return_value = mock_ordered_queryset
 
         command = Command()
         command.handle(**options)
@@ -108,7 +108,9 @@ class TestGithubEnrichIssues:
         if is_force_update:
             mock_open_issues.order_by.assert_called_once_with("-created_at")
         else:
-            mock_open_issues.without_summary.order_by.assert_called_once_with("-created_at")
+            mock_open_issues.without_summary_or_hint.order_by.assert_called_once_with(
+                "-created_at"
+            )
 
         for issue in mock_issues:
             if "hint" in expected_update_fields:
@@ -147,8 +149,8 @@ class TestGithubEnrichIssues:
         )
 
         mock_issue_class.open_issues = mock_open_issues
-        mock_open_issues.without_summary = mock_open_issues
-        mock_open_issues.without_summary.order_by.return_value = mock_ordered_queryset
+        mock_open_issues.without_summary_or_hint = mock_open_issues
+        mock_open_issues.without_summary_or_hint.order_by.return_value = mock_ordered_queryset
 
         command = Command()
         options = {
@@ -185,12 +187,12 @@ class TestGithubEnrichIssues:
 
         mock_open_issues = MagicMock()
         mock_issue_class.open_issues = mock_open_issues
-        mock_open_issues.without_summary = mock_open_issues
+        mock_open_issues.without_summary_or_hint = mock_open_issues
 
         mock_queryset = MagicMock()
         mock_queryset.count.return_value = len(mock_issues)
         mock_queryset.__getitem__.side_effect = mock_issues.__getitem__
-        mock_open_issues.without_summary.order_by.return_value = mock_queryset
+        mock_open_issues.without_summary_or_hint.order_by.return_value = mock_queryset
 
         command = Command()
         options = {
@@ -230,8 +232,8 @@ class TestGithubEnrichIssues:
         )
 
         mock_issue_class.open_issues = mock_open_issues
-        mock_open_issues.without_summary = mock_open_issues
-        mock_open_issues.without_summary.order_by.return_value = mock_ordered_queryset
+        mock_open_issues.without_summary_or_hint = mock_open_issues
+        mock_open_issues.without_summary_or_hint.order_by.return_value = mock_ordered_queryset
 
         command = Command()
         options = {

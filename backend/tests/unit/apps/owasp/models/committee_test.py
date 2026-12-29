@@ -32,33 +32,16 @@ class TestCommitteeModel:
             assert count == value
             mock_filter.assert_called_once_with(has_active_repositories=True)
 
-    @pytest.mark.parametrize(
-        ("summary"),
-        [
-            "A summary",
-            "",
-            None,
-        ],
-    )
-    def test_save_method(self, summary):
+    def test_save_method_does_not_generate_summary(self):
+        """Test that save does not generate a summary (enrichment runs via command)."""
         committee = Committee()
         committee.generate_summary = Mock()
-        committee.summary = summary
+        committee.summary = ""
 
-        with (
-            patch(
-                "apps.core.models.prompt.Prompt.get_owasp_committee_summary",
-                return_value="Test Prompt",
-            ) as mock_prompt,
-            patch("apps.owasp.models.committee.BulkSaveModel.save"),
-        ):
+        with patch("apps.owasp.models.committee.BulkSaveModel.save"):
             committee.save()
 
-        if summary:
-            committee.generate_summary.assert_not_called()
-        else:
-            committee.generate_summary.assert_called_once_with(prompt="Test Prompt")
-            mock_prompt.assert_called_once()
+        committee.generate_summary.assert_not_called()
 
     def test_bulk_save(self):
         mock_committees = [Mock(id=None), Mock(id=1)]

@@ -524,13 +524,15 @@ class TestEventSummaryAndContext:
 class TestEventSave:
     """Test cases for save method."""
 
-    def test_save_generates_location_when_missing(self):
-        """Test save generates suggested_location when empty."""
+    def test_save_does_not_generate_enrichment_when_missing(self):
+        """Test save does not generate location/geo data (runs via enrich command)."""
         event = Event(
             key="test-event",
             name="Test Event",
             start_date=date(2025, 1, 1),
             suggested_location="",
+            latitude=None,
+            longitude=None,
         )
 
         with (
@@ -541,28 +543,8 @@ class TestEventSave:
         ):
             event.save()
 
-            mock_gen_location.assert_called_once()
-            mock_gen_geo.assert_called_once()
-
-    def test_save_generates_geo_when_missing(self):
-        """Test save generates geo location when lat/long missing."""
-        event = Event(
-            key="test-event",
-            name="Test Event",
-            start_date=date(2025, 1, 1),
-            suggested_location="New York",
-            latitude=None,
-            longitude=None,
-        )
-
-        with (
-            patch.object(Event, "generate_geo_location") as mock_gen_geo,
-            patch("apps.owasp.models.event.BulkSaveModel.save"),
-            patch("apps.owasp.models.event.TimestampedModel.save"),
-        ):
-            event.save()
-
-            mock_gen_geo.assert_called_once()
+            mock_gen_location.assert_not_called()
+            mock_gen_geo.assert_not_called()
 
     @patch("apps.owasp.models.event.Event.generate_suggested_location")
     def test_save_does_not_call_geo_location_on_zero_coords(self, mock_suggested):

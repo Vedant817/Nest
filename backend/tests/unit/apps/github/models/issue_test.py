@@ -189,35 +189,19 @@ class TestIssueModel:
         assert issue.updated_at is None
         assert issue.url == ""
 
-    @pytest.mark.parametrize(
-        ("has_hint", "has_summary"),
-        [
-            (True, True),
-            (False, True),
-            (True, False),
-            (False, False),
-        ],
-    )
-    def test_save_method(self, has_hint, has_summary, issue):
-        """Test the save method."""
+    def test_save_method_does_not_generate_enrichment(self, issue):
+        """Test that save does not generate hint/summary (enrichment runs via command)."""
         issue.generate_hint = Mock()
         issue.generate_summary = Mock()
 
-        issue.hint = "Test Hint" if has_hint else ""
-        issue.summary = "Test Summary" if has_summary else ""
+        issue.hint = ""
+        issue.summary = ""
 
         with patch("apps.github.models.issue.BulkSaveModel.save"):
             issue.save()
 
-        if has_hint:
-            issue.generate_hint.assert_not_called()
-        else:
-            issue.generate_hint.assert_called_once()
-
-        if has_summary:
-            issue.generate_summary.assert_not_called()
-        else:
-            issue.generate_summary.assert_called_once()
+        issue.generate_hint.assert_not_called()
+        issue.generate_summary.assert_not_called()
 
     def test_save_method_when_issue_not_open(self, mock_repository):
         """Test save method when issue is not open."""

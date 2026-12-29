@@ -251,38 +251,17 @@ class TestChapterModel:
                 longitude__isnull=False,
             )
 
-    @pytest.mark.parametrize(
-        ("has_suggested_location", "has_coordinates"),
-        [
-            (True, True),
-            (False, True),
-            (True, False),
-            (False, False),
-        ],
-    )
-    def test_save_method(self, has_suggested_location, has_coordinates):
+    def test_save_method_does_not_generate_enrichment(self):
+        """Test that save does not generate location/geo data (runs via enrich command)."""
         chapter = Chapter()
         chapter.generate_suggested_location = Mock()
         chapter.generate_geo_location = Mock()
 
-        if has_suggested_location:
-            chapter.suggested_location = "Test Location"
-        if has_coordinates:
-            chapter.latitude = 1.1
-            chapter.longitude = 2.2
-
         with patch("apps.owasp.models.chapter.BulkSaveModel.save"):
             chapter.save()
 
-        if has_suggested_location:
-            chapter.generate_suggested_location.assert_not_called()
-        else:
-            chapter.generate_suggested_location.assert_called_once()
-
-        if has_coordinates:
-            chapter.generate_geo_location.assert_not_called()
-        else:
-            chapter.generate_geo_location.assert_called_once()
+        chapter.generate_suggested_location.assert_not_called()
+        chapter.generate_geo_location.assert_not_called()
 
     def test_bulk_save(self):
         mock_chapters = [Mock(id=None), Mock(id=1)]

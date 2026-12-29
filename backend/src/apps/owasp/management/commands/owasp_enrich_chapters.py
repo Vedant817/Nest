@@ -4,6 +4,7 @@ import logging
 import time
 
 from django.core.management.base import BaseCommand
+from django.db.models import Q
 
 from apps.core.models.prompt import Prompt
 from apps.owasp.models.chapter import Chapter
@@ -25,7 +26,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options) -> None:
         """Handle the command execution."""
-        active_chapters = Chapter.active_chapters.without_geo_data.order_by("id")
+        active_chapters = Chapter.active_chapters.filter(
+            Q(latitude__isnull=True) | Q(longitude__isnull=True) | Q(summary="")
+        ).order_by("id")
         active_chapters_count = active_chapters.count()
 
         chapters = []

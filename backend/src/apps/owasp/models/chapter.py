@@ -261,16 +261,6 @@ class Chapter(
             delimiter=", ",
         )
 
-    def save(self, *args, **kwargs) -> None:
-        """Save the chapter instance."""
-        if not self.suggested_location:
-            self.generate_suggested_location()
-
-        if self.latitude is None or self.longitude is None:
-            self.generate_geo_location()
-
-        super().save(*args, **kwargs)
-
     @staticmethod
     def bulk_save(  # type: ignore[override]
         chapters: list[Chapter],

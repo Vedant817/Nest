@@ -305,19 +305,3 @@ class Event(BulkSaveModel, TimestampedModel):
             context,
             delimiter=NL,
         )
-
-    def save(self, *args, **kwargs):
-        """Save the event instance.
-
-        Args:
-            *args: Variable length argument list.
-            **kwargs: Arbitrary keyword arguments.
-
-        """
-        if not self.suggested_location:
-            self.generate_suggested_location()
-
-        if self.latitude is None or self.longitude is None:
-            self.generate_geo_location()
-
-        super().save(*args, **kwargs)

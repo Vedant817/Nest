@@ -547,20 +547,15 @@ class TestProjectProperties:
         project = Project(key="test")
         assert project.get_absolute_url() == "/projects/test"
 
-    def test_save_generates_summary(self, mocker):
-        """Test save generates summary when conditions are met."""
-        mock_prompt = Mock()
-        mocker.patch(
-            "apps.owasp.models.project.Prompt.get_owasp_project_summary",
-            return_value=mock_prompt,
-        )
+    def test_save_does_not_generate_summary(self, mocker):
+        """Test save does not generate summary (enrichment runs via command)."""
         mock_generate = mocker.patch.object(Project, "generate_summary")
         mocker.patch.object(BulkSaveModel, "save")
 
         project = Project(is_active=True, summary="")
         project.save()
 
-        mock_generate.assert_called_once_with(prompt=mock_prompt)
+        mock_generate.assert_not_called()
 
     def test_save_skips_summary_when_exists(self, mocker):
         """Test save skips summary generation when summary exists."""

@@ -7,7 +7,6 @@ from functools import lru_cache
 from django.db import models
 
 from apps.common.models import BulkSaveModel, TimestampedModel
-from apps.core.models.prompt import Prompt
 from apps.owasp.models.common import RepositoryBasedEntityModel
 from apps.owasp.models.managers.committee import ActiveCommitteeManager
 from apps.owasp.models.mixins.committee import CommitteeIndexMixin
@@ -49,13 +48,6 @@ class Committee(
 
         self.created_at = repository.created_at
         self.updated_at = repository.updated_at
-
-    def save(self, *args, **kwargs) -> None:
-        """Save committee."""
-        if not self.summary and (prompt := Prompt.get_owasp_committee_summary()):
-            self.generate_summary(prompt=prompt)
-
-        super().save(*args, **kwargs)
 
     @property
     def nest_key(self) -> str:
